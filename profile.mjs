@@ -11,5 +11,5 @@ function render(){
  row.textContent=name+' — '+label+': '+(r?r.best+unit:'Not recorded')+' · Recorded events: '+(r?.plays??0);return row;
  }));
 }
-render();window.addEventListener('pageshow',render);window.addEventListener('storage',render);
+render();window.addEventListener('pageshow',render);window.addEventListener('storage',render);window.addEventListener('robomaze:progress',render);
 document.querySelector('#profile-refresh').addEventListener('click',render);

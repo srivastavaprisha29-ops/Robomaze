@@ -10,30 +10,40 @@ function thumbContact(tip, base, end, aspect) {
 }
 
 export function createThumbWar() {
-  let wrists, neutral, last, pinSince, pin;
+  let wrists, velocity, neutral, last, pinSince, pin;
   function resetPin() { pin=null;pinSince=null; }
-  function reset() { wrists=null;neutral=null;last=null;resetPin(); }
+  function reset() { wrists=null;velocity=null;neutral=null;last=null;resetPin(); }
   reset();
 
   function update(hands, now, aspect) {
-    if(hands.length!==2 || hands.some(h=>h.length!==21) || !Number.isFinite(aspect) || aspect<=0){
+    if(!Number.isFinite(now) || hands.length!==2 || hands.some(h=>h.length!==21 || h.some(p=>!p || !Number.isFinite(p.x) || !Number.isFinite(p.y))) || !Number.isFinite(aspect) || aspect<=0){
       resetPin();
+      if(last!==null && (!Number.isFinite(now) || now-last>750 || now<last)) reset();
       return { phase:'missing' };
     }
+    if(last!==null && (now<=last || now-last>750)){reset();return {phase:'relink'};}
     let [a,b]=hands;
     const separation=distance(a[0],b[0],aspect);
     if(separation<.075){resetPin();return {phase:'ambiguous'};}
     if(last!==null && now-last>250) resetPin();
     if(wrists){
-      const direct=distance(a[0],wrists[0],aspect)+distance(b[0],wrists[1],aspect);
-      const swapped=distance(b[0],wrists[0],aspect)+distance(a[0],wrists[1],aspect);
+      const dt=Math.min(100,now-last);
+      const predicted=wrists.map((p,i)=>({x:p.x+(velocity?.[i].x??0)*dt,y:p.y+(velocity?.[i].y??0)*dt}));
+      const direct=distance(a[0],predicted[0],aspect)+distance(b[0],predicted[1],aspect);
+      const swapped=distance(b[0],predicted[0],aspect)+distance(a[0],predicted[1],aspect);
       if(Math.abs(direct-swapped)<.035 || (last!==null && now-last>750)){
         reset();
         return {phase:'relink'};
       }
       if(swapped<direct)[a,b]=[b,a];
+      if(Math.min(direct,swapped)>.35){reset();return {phase:'relink'};}
     } else if(a[0].x<b[0].x) [a,b]=[b,a]; // Player 1 is on the left of the mirrored view.
-    wrists=[a[0],b[0]];
+    const next=[a[0],b[0]].map(p=>({x:p.x,y:p.y}));
+    velocity=wrists && now-last<=200 ? next.map((p,i)=>({
+      x:Math.max(-.003,Math.min(.003,(p.x-wrists[i].x)/(now-last))),
+      y:Math.max(-.003,Math.min(.003,(p.y-wrists[i].y)/(now-last)))
+    })) : null;
+    wrists=next;
     last=now;
     const scale=[a,b].map(h=>Math.max(.03,distance(h[0],h[9],aspect)));
     const pose=[a,b].map((h,i)=>({

@@ -156,6 +156,21 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
     ctx.strokeStyle=colors[3];
     ctx.lineWidth=collision?.face===i ? 2+collision.strength*8 : 2;
     ctx.stroke();
+    if(collision?.face===i && collision.strength>0){
+      ctx.save();
+      polygon(ctx,screen);ctx.clip();
+      const center=screen.reduce((s,p)=>[s[0]+p[0]/4,s[1]+p[1]/4],[0,0]);
+      const radius=Math.min(w,h)*(.06+.18*(1-collision.strength));
+      ctx.globalAlpha=Math.min(1,collision.strength);
+      ctx.strokeStyle=colors[3];ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(center[0],center[1],radius,0,Math.PI*2);ctx.stroke();
+      for(let k=0;k<8;k++){
+        const a=k*Math.PI/4;
+        ctx.beginPath();ctx.moveTo(center[0]+Math.cos(a)*radius,center[1]+Math.sin(a)*radius);
+        ctx.lineTo(center[0]+Math.cos(a)*radius*1.5,center[1]+Math.sin(a)*radius*1.5);ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   ordered.filter(face=>face.depth>=0).forEach(drawFace);
   const [x,y,scale]=project(rotate(robot,yaw,pitch));

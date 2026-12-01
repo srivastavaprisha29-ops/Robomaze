@@ -8,7 +8,9 @@ export function createFrameMonitor(){
  }return {fps,quality};}};
 }
 export function mountFrameMonitor(canvas){
- const monitor=createFrameMonitor();const output=document.createElement('span');output.className='hint';canvas.parentElement.after(output);
+ const monitor=createFrameMonitor();const output=document.createElement('span');output.className='hint';output.classList.add('arcade-performance');
+ const stage=canvas.closest('.play-view-stage');
+ (stage?.parentElement ?? canvas.parentElement).after(output);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  return now=>{const s=monitor.sample(now);const quality=reduced.matches?'low':s.quality;const label=(s.fps===null?'Measuring FPS':Math.round(s.fps)+' FPS')+' · '+quality+' graphics';if(output.textContent!==label)output.textContent=label;return quality;};
 }

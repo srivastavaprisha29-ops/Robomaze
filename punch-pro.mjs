@@ -137,7 +137,7 @@ function animate(now) {
   ctx.clearRect(0,0,canvas.width,canvas.height);
   drawProCube(ctx,material,yaw,pitch,position,reduceMotion.matches?null:collision,(x,y,size)=>{
     drawCast(ctx, selectedRobot(), x-size/2, y-size/2, size);
-  },burst);
+  },reduceMotion.matches?0:burst,graphicsQuality==='low');
   frame=requestAnimationFrame(animate);
 }
 window.addEventListener('pagehide',()=>{camera.stop();cancelAnimationFrame(frame);});

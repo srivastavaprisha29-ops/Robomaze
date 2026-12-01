@@ -113,3 +113,18 @@ test('invalid directions cannot trigger movement', () => {
   control.update('invalid',0,'hold');
   assert.equal(control.update('invalid',100,'hold').move,undefined);
 });
+
+test('timed steering waits for a stable neutral pose and recalibrates after loss', () => {
+  const s = createHandSteering();
+  for (const t of [0,60,120,180]) assert.equal(s.update(hand(),1,t),null);
+  assert.equal(s.calibrated,true);
+  assert.equal(s.update(hand(.43),1,200),'right');
+  s.update(null,1,220);
+  assert.equal(s.calibrated,false);
+  assert.equal(s.update(hand(.43),1,240),null);
+});
+test('moving hand cannot finish neutral calibration', () => {
+  const s = createHandSteering();
+  for (let i=0;i<8;i++) assert.equal(s.update(hand(.3+i*.03),1,i*40),null);
+  assert.equal(s.calibrated,false);
+});

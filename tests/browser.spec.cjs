@@ -29,3 +29,34 @@ test('saved progress refreshes profile locally and across tabs',async({page,cont
  await expect(page.locator('#player-achievements')).toContainText('Unlocked: Maze Master');
  await expect(page.locator('#player-achievements')).toContainText('Unlocked: Overdrive');
 });
+
+const base='http://127.0.0.1:8000/';
+test('maze manual movement and reset',async({page})=>{
+ await page.goto(base+'index.html');await page.locator('#start').click();await page.locator('#skip').click();
+ await page.locator('[data-dir="right"]').click();await page.locator('[data-dir="down"]').click();
+ await expect.poll(async()=>Number(await page.locator('#steps').textContent())).toBeGreaterThan(0);
+ await page.locator('#reset').click();await expect(page.locator('#steps')).toHaveText('00');
+ await page.locator('#play [data-home]').click();await expect(page.locator('#title')).toBeVisible();
+});
+test('dance pause and resume',async({page})=>{
+ await page.goto(base+'arms.html');const toggle=page.locator('#dance-toggle');
+ await toggle.click();await expect(toggle).toHaveText('Start dance');
+ await toggle.click();await expect(toggle).toHaveText('Pause dance');
+});
+test('punch demo and reset',async({page})=>{
+ await page.goto(base+'punch.html');await page.locator('#punch-demo').click();
+ await expect.poll(async()=>parseInt(await page.locator('#punch-value').textContent())).toBeGreaterThan(0);
+ await page.locator('#punch-reset').click();await expect(page.locator('#punch-value')).toHaveText('0%');
+});
+test('3D punch demo changes power',async({page})=>{
+ await page.goto(base+'punch-pro.html');await page.locator('#pro-demo').click();
+ await expect.poll(async()=>parseInt(await page.locator('#pro-value').textContent())).toBeGreaterThan(0);
+});
+test('wars manual best of three and duplicate award protection',async({page})=>{
+ await page.goto(base+'wars.html');await page.locator('#wars-award-1').click();
+ await page.locator('#wars-award-2').click();await expect(page.getByText('Round 1: P1 · manual',{exact:true})).toHaveCount(1);
+ await page.locator('#wars-reset').click();await page.locator('#wars-award-1').click();
+ await expect(page.getByText(/Match winner P1/)).toBeVisible();
+ await page.getByRole('button',{name:'New match',exact:true}).click();
+ await expect(page.getByText(/Match winner P1/)).toHaveCount(0);
+});

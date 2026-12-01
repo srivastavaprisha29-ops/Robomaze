@@ -7,11 +7,13 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
   const gesture = createGestureControl();
   const steering = createHandSteering();
   const filter = createLandmarkFilter();
+  // Separate filter state for each tracked hand; do not mix two players' landmarks.
 
   function resetGesture() {
     gesture.reset();
     steering.reset();
     filter(null, 0);
+    handFilters.forEach(smooth => smooth(null, 0));
     if (hands) hands([], performance.now());
     else hand(null);
   }
@@ -83,15 +85,19 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       state('live');
       let lastFrame = -1;
       let lastSample = -Infinity;
+      let lastSeenFrame = -Infinity;
       function tick(now) {
         if (video.readyState >= 2 && video.currentTime !== lastFrame && now - lastSample >= 15) {
           if (now - lastSample > 350) resetGesture();
+          lastSeenFrame = now;
           lastFrame = video.currentTime;
           lastSample = now;
           let detected;
-          try { detected = tracker.detectForVideo(video, performance.now()).landmarks; }
+          try { detected = tracker.detectForVideo(video, now).landmarks; }
           catch { stop('Hand tracking stopped. Try enabling the camera again.'); return; }
           if (hands) {
+            // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
+            // Filtering is only safe after identity association, so pass raw hands unchanged.
             hands(detected, now);
             if (session === run) run.frame = requestAnimationFrame(tick);
             return;
@@ -115,6 +121,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             status(labels[phase]);
             if (move) direction(move);
           }
+        }
+        // A stalled video stream must not leave a held gesture or active pin latched.
+        if (now - lastSeenFrame > 350 && lastSeenFrame !== -Infinity) {
+          resetGesture();
+          lastSeenFrame = -Infinity;
+          status('Camera frames paused. Move into view or use manual controls.');
         }
         if (session === run) run.frame = requestAnimationFrame(tick);
       }

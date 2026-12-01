@@ -3,6 +3,9 @@ export const levels = [
   { name: 'Neon Depot', width: 15, height: 11, seed: 27 },
   { name: 'Circuit Garden', width: 19, height: 13, seed: 92 },
   { name: 'Midnight Relay', width: 23, height: 17, seed: 147 },
+  { name: 'Quantum Junction', width: 27, height: 19, seed: 241 },
+  { name: 'Phantom Circuit', width: 31, height: 23, seed: 389 },
+  { name: 'Final Singularity', width: 35, height: 25, seed: 617 },
 ];
 
 export function makeMaze({ width, height, seed }) {

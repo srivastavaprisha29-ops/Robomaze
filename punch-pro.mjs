@@ -127,7 +127,7 @@ function animate(now) {
   if(collision)collision.strength-=dt*2;
   collision=advanceBody(position,velocity,dt) ?? (collision?.strength>0?collision:null);
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  drawProCube(ctx,material,yaw,pitch,position,collision,(x,y,size)=>{
+  drawProCube(ctx,material,yaw,pitch,position,reduceMotion.matches?null:collision,(x,y,size)=>{
     drawCast(ctx, selectedRobot(), x-size/2, y-size/2, size);
   },burst);
   frame=requestAnimationFrame(animate);

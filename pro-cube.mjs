@@ -97,7 +97,7 @@ function artwork(ctx, index, w, h, colors) {
   }
 }
 
-export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot, burst = 0) {
+export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot, burst = 0, lowQuality = false) {
   const {width:w,height:h} = ctx.canvas;
   const colors=materials[index].colors;
   const project = ([x,y,z]) => {
@@ -114,19 +114,17 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
     ctx.clip();
     const [a,b,c,d]=screen;
     ctx.transform((b[0]-a[0])/220,(b[1]-a[1])/220,(d[0]-a[0])/220,(d[1]-a[1])/220,a[0],a[1]);
-    const gradient=ctx.createLinearGradient(0,0,220,220);
-    gradient.addColorStop(0,colors[0]);
-    gradient.addColorStop(.58,colors[1]);
-    gradient.addColorStop(1,colors[0]);
+    let gradient=colors[0];
+    if(!lowQuality){gradient=ctx.createLinearGradient(0,0,220,220);gradient.addColorStop(0,colors[0]);gradient.addColorStop(.58,colors[1]);gradient.addColorStop(1,colors[0]);}
     ctx.globalAlpha=depth>=0 ? .68 : .23;
     ctx.fillStyle=gradient;
     // Overscan the affine pattern to fill the clipped perspective quadrilateral.
     ctx.fillRect(-200,-200,640,640);
     ctx.globalAlpha=depth>=0 ? .85 : .48;
     ctx.lineWidth=2.8;
-    artwork(ctx,index,220,220,colors);
+    if(!lowQuality)artwork(ctx,index,220,220,colors);
     ctx.restore();
-    if (burst > 0) {
+    if (burst > 0 && !lowQuality) {
       ctx.save();
       polygon(ctx,screen);
       ctx.clip();
@@ -164,8 +162,9 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
       ctx.globalAlpha=Math.min(1,collision.strength);
       ctx.strokeStyle=colors[3];ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(center[0],center[1],radius,0,Math.PI*2);ctx.stroke();
-      for(let k=0;k<8;k++){
-        const a=k*Math.PI/4;
+      const count=lowQuality?4:8;
+      for(let k=0;k<count;k++){
+        const a=k*2*Math.PI/count;
         ctx.beginPath();ctx.moveTo(center[0]+Math.cos(a)*radius,center[1]+Math.sin(a)*radius);
         ctx.lineTo(center[0]+Math.cos(a)*radius*1.5,center[1]+Math.sin(a)*radius*1.5);ctx.stroke();
       }

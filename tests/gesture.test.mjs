@@ -88,3 +88,28 @@ test('camera reset does not require an active camera', async () => {
   camera.resetGesture();
   assert.equal(cleared,true);
 });
+
+test('One Euro filter attenuates small jitter and follows fast motion', () => {
+  const slow = createLandmarkFilter(), fast = createLandmarkFilter();
+  slow(hand(.5),0); fast(hand(.5),0);
+  const a = slow(hand(.501),16)[8].x;
+  const b = fast(hand(.7),16)[8].x;
+  assert.ok(a > .5 && a < .501);
+  assert.ok((b-.5)/.2 > (a-.5)/.001);
+});
+test('filter resets after a long sampling gap', () => {
+  const smooth = createLandmarkFilter();
+  smooth(hand(.2),0);
+  assert.equal(smooth(hand(.8),300)[0].x,.8);
+});
+test('a stale direction sample cannot complete a gesture', () => {
+  const control = createGestureControl();
+  control.update('right',0,'hold');
+  assert.equal(control.update('right',300,'hold').move,undefined);
+  assert.equal(control.update('right',350,'hold').move,'right');
+});
+test('invalid directions cannot trigger movement', () => {
+  const control = createGestureControl();
+  control.update('invalid',0,'hold');
+  assert.equal(control.update('invalid',100,'hold').move,undefined);
+});

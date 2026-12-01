@@ -101,7 +101,7 @@ function render() {
   ctx.fillStyle = video.hidden ? '#17112c55' : '#10091e65';
   ctx.fillRect(0, 0, width, height);
   drawCube(ctx, selectedCube, room);
-  if (wall && impact > 0) drawCubeImpact(ctx, selectedCube, impactX, impactY, impact);
+  if (wall && impact > 0) drawCubeImpact(ctx, selectedCube, impactX, impactY, impact, graphicsQuality==='low');
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);

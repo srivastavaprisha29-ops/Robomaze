@@ -19,9 +19,10 @@ for(const n of [3,5])format.add(new Option('Best of '+n,String(n)));
 const score=document.createElement('span');
 score.setAttribute('aria-live','polite');
 const restart=document.createElement('button');restart.type='button';restart.textContent='New match';
-matchPanel.append(format,score,restart);
+const history=document.createElement('ol');history.setAttribute('aria-label','Round history');
+matchPanel.append(format,score,restart,history);
 byId('wars-reset').after(matchPanel);
-function showScore(){const s=match.snapshot();score.textContent=' · '+s.scores.join(' – ')+' · Round '+s.round+(s.winner===null?'':' · Match winner P'+(s.winner+1));}
+function showScore(){const s=match.snapshot();history.replaceChildren(...s.history.map(r=>{const li=document.createElement('li');li.textContent='Round '+r.round+': P'+(r.player+1)+' · '+r.source;return li;}));score.textContent=' · '+s.scores.join(' – ')+' · Round '+s.round+(s.winner===null?'':' · Match winner P'+(s.winner+1));}
 showScore();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const players=[byId('wars-p1'),byId('wars-p2')];
@@ -57,10 +58,10 @@ function status(message){
   const el=byId('wars-status');
   if(el.textContent!==message)el.textContent=message;
 }
-function win(player,now){
+function win(player,now,source='manual'){
   if(winner!==null)return;
   winner=player;
-  match.award(player);showScore();
+  match.award(player,source);showScore();
   localControls.disabled=true;
   wonAt=now;
   players.forEach(select=>{select.disabled=true;});
@@ -87,7 +88,7 @@ function updateLocalRound(now){
   const progress=candidate===null?0:Math.min(1,(now-localPinSince)/pinDuration);
   sample={motion:[Number(first),Number(second)]};
   byId('wars-pin').value=progress;
-  if(progress===1)win(candidate,now);
+  if(progress===1)win(candidate,now,'local');
   else if(candidate!==null)status('Player '+(candidate+1)+' is holding a pin…');
   else if(first && second)status('Both robots are attacking. Pin reset.');
   else if(wasAttacking)status('Enable the camera or hold an attack to play.');
@@ -176,7 +177,7 @@ const camera=handCamera({
     if(!cameraLive || winner!==null)return;
     sample=tracking.update(hands,now,video.videoWidth/video.videoHeight);
     byId('wars-pin').value=sample.progress??0;
-    if(sample.winner!=null)win(sample.winner,now);
+    if(sample.winner!=null)win(sample.winner,now,'camera');
     else status(sample.phase==='pin'?'Player '+(sample.pin+1)+' is holding a pin…':instructions[sample.phase]);
   },
   status:message=>{if(winner===null)status(message);},

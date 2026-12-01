@@ -31,3 +31,16 @@ test('handedness requires consecutive confident labels and resets',async()=>{
  assert.equal(s.update(right),'Left');s.update(right);assert.equal(s.update(right),'Right');
  s.reset();assert.equal(s.update(left),null);
 });
+
+test('adaptive cadence slows under sustained load and recovers gradually',async()=>{
+ const {createAdaptiveCadence}=await import('../camera-quality.mjs');
+ const c=createAdaptiveCadence();
+ for(let i=0;i<100;i++)c.sample(100);
+ assert.equal(c.interval,50);
+ for(let i=0;i<1000;i++)c.sample(1);
+ assert.equal(c.interval,15);
+});
+test('single slow frame does not change cadence',async()=>{
+ const {createAdaptiveCadence}=await import('../camera-quality.mjs');
+ const c=createAdaptiveCadence();c.sample(100);assert.equal(c.interval,15);
+});

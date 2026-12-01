@@ -28,30 +28,39 @@ export function makeMaze({ width, height, seed }) {
 export const fingertipIndices = [4, 8, 12, 16, 20];
 const fingerBases = [1, 5, 9, 13, 17];
 
-// Smooth small landmark changes while letting intentional motion catch up quickly.
-export function createLandmarkFilter() {
-  let last = null;
-  let previousTime = 0;
-
+// One Euro filter: low cutoff at rest, higher cutoff during motion.
+export function createLandmarkFilter({ minCutoff = 2, beta = 8, derivativeCutoff = 1 } = {}) {
+  let last = null, raw = null, derivatives = null, previousTime = null;
+  const alpha = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
   return (points, now) => {
-    if (!points || !last || now - previousTime > 200) {
-      last = points;
-    } else {
-      const dt = Math.max(1, now - previousTime);
-      last = points.map((point, i) => {
-        const dx = point.x - last[i].x;
-        const dy = point.y - last[i].y;
-        const response = Math.min(1, Math.hypot(dx, dy) / .045);
-        const weight = 1 - Math.exp(-dt / (75 - 63 * response));
-        return {
-          ...point,
-          x: last[i].x + dx * weight,
-          y: last[i].y + dy * weight,
-          z: Number.isFinite(point.z) && Number.isFinite(last[i].z)
-            ? last[i].z + (point.z - last[i].z) * weight : point.z,
-        };
-      });
+    if (!points || !Number.isFinite(now)) {
+      last = raw = derivatives = previousTime = null;
+      return null;
     }
+    if (!last || points.length !== last.length || now <= previousTime || now - previousTime > 200) {
+      raw = points.map(p => ({...p}));
+      last = points.map(p => ({...p}));
+      derivatives = points.map(() => ({x:0,y:0,z:0}));
+      previousTime = now;
+      return last;
+    }
+    const dt = (now - previousTime) / 1000;
+    const da = alpha(derivativeCutoff, dt);
+    last = points.map((point,i) => {
+      const next = {...point};
+      for (const axis of ['x','y','z']) {
+        if (!Number.isFinite(point[axis]) || !Number.isFinite(raw[i][axis]) || !Number.isFinite(last[i][axis])) {
+          derivatives[i][axis] = 0;
+          continue;
+        }
+        const speed = (point[axis] - raw[i][axis]) / dt;
+        derivatives[i][axis] += da * (speed - derivatives[i][axis]);
+        const a = alpha(minCutoff + beta * Math.abs(derivatives[i][axis]), dt);
+        next[axis] = last[i][axis] + a * (point[axis] - last[i][axis]);
+      }
+      return next;
+    });
+    raw = points.map(p => ({...p}));
     previousTime = now;
     return last;
   };

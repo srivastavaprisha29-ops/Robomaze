@@ -4,7 +4,7 @@ import { createGestureControl, createLandmarkFilter, createHandSteering, makeMaz
 import { createFlickDetector } from '../flick.mjs';
 import { createThumbWar } from '../thumb-war.mjs';
 
-const hand = (x = .5, y = .5) => Array.from({length:21}, () => ({x,y,z:0}));
+const hand = (x = .5, y = .5, scale = .1) => Array.from({length:21}, (_,i) => ({x,y:y+(i===0?scale:0),z:0}));
 
 test('landmark smoothing returns fresh input after tracking loss', () => {
   const smooth = createLandmarkFilter();
@@ -64,4 +64,27 @@ test('seeded mazes are reproducible and have open start', () => {
     assert.deepEqual(a, makeMaze(level));
     assert.equal(a[1][1], 0);
   }
+});
+
+test('steering normalizes movement across palm sizes', () => {
+  for (const scale of [.05,.1,.2]) {
+    const steering = createHandSteering();
+    assert.equal(steering.update(hand(.5,.5,scale),1),null);
+    assert.equal(steering.update(hand(.5-scale*.2,.5,scale),1),null);
+    assert.equal(steering.update(hand(.5-scale*.6,.5,scale),1),'right');
+  }
+});
+test('invalid camera landmarks are rejected', async () => {
+  const {validHand} = await import('../camera.mjs');
+  assert.equal(validHand(hand()),true);
+  assert.equal(validHand(hand().slice(0,20)),false);
+  const bad = hand(); bad[4].x = NaN;
+  assert.equal(validHand(bad),false);
+});
+test('camera reset does not require an active camera', async () => {
+  const {handCamera} = await import('../camera.mjs');
+  let cleared = false;
+  const camera = handCamera({hand: p => {cleared = p === null;}});
+  camera.resetGesture();
+  assert.equal(cleared,true);
 });

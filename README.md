@@ -109,3 +109,9 @@ On supported Linux systems, install browser dependencies with `npx playwright in
 Browser automation covers camera-free startup, desktop and narrow viewports, manual/demo interactions, persistence and fullscreen fallback. It does not substitute for physical webcams, real mobile devices, assistive technology or held-out gesture evaluation.
 
 See [dataset protocol](tests/DATASET.md) and [release checklist](RELEASE.md). Accuracy, latency and frame-rate targets are not claimed as achieved until measured. Webcam frames are processed locally; enabling camera downloads external model/runtime resources. The optional landmark recorder exports local files; obtain consent before collecting them.
+
+## Browser support
+
+The automated matrix targets Playwright Chromium, Firefox and WebKit on Linux at desktop and narrow viewport sizes. Use a modern browser with JavaScript and Canvas enabled. Camera mode additionally requires getUserMedia, WebAssembly, HTTPS or localhost, permission and network access to the model CDN. WebKit automation is not a guarantee of Safari or iOS camera compatibility. Physical browser/device support remains provisional until recorded in the release checklist.
+
+To collect a local gesture dataset, open [the recorder](tools/record.html) from the local server and follow the [capture and annotation protocol](tests/DATASET.md). No recordings are included with this release candidate.

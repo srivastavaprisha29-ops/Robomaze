@@ -18,3 +18,16 @@ test('permission denial is not retried',async()=>{
  await assert.rejects(acquireCamera({getUserMedia:async()=>{calls++;throw Object.assign(new Error(),{name:'NotAllowedError'});}}),{name:'NotAllowedError'});
  assert.equal(calls,1);
 });
+
+test('lighting detects dark, bright and normal samples',async()=>{
+ const {assessLighting}=await import('../camera-quality.mjs');
+ for(const [v,q] of [[10,'low-light'],[250,'overexposed'],[120,'normal']])assert.equal(assessLighting([v,v,v,255]).quality,q);
+});
+test('handedness requires consecutive confident labels and resets',async()=>{
+ const {createHandednessStabilizer}=await import('../camera-quality.mjs');
+ const s=createHandednessStabilizer();
+ const left={categoryName:'Left',score:.9},right={categoryName:'Right',score:.9};
+ assert.equal(s.update(left),null);s.update(left);assert.equal(s.update(left),'Left');
+ assert.equal(s.update(right),'Left');s.update(right);assert.equal(s.update(right),'Right');
+ s.reset();assert.equal(s.update(left),null);
+});

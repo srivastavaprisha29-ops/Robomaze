@@ -1,3 +1,5 @@
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { drawCast, mountCastPicker } from './punch-cast.mjs';
 import { handCamera } from './camera.mjs';
 import { createFlickDetector } from './flick.mjs';
@@ -87,7 +89,7 @@ const camera=handCamera({
   hand:(points,now)=>{
     const {armed,hit}=detect(points,now,video.videoWidth/video.videoHeight);
     if(!live)return;
-    if(hit)launch(hit);
+    if(hit){launch(hit);progression.record('punch-pro',Math.round(hit.power*100));}
     status(armed?'Finger loaded · flick outward':'Touch thumb to index or middle finger');
   },
   status:message=>{if(!live)status(message);},

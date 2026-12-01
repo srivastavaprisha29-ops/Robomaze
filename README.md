@@ -12,7 +12,7 @@ Start the game using the [local setup](#run-locally).
 
 1. Press **Enter Maze** to open the control setup.
 2. Press **Enter Maze** and allow webcam access. Choose **Enter with keyboard or touch** for manual play.
-3. Follow the dotted yellow maze drawn over your mirrored camera feed. Guide the robot to the pink portal in **Neon Depot**, **Circuit Garden**, and **Midnight Relay**.
+3. Follow the dotted yellow maze drawn over your mirrored camera feed. Guide the robot to the pink portal in **Neon Depot**, **Circuit Garden**, **Midnight Relay**, **Quantum Junction**, **Phantom Circuit**, and **Final Singularity**.
 
 ## Controls
 
@@ -33,7 +33,7 @@ Show one hand in good light with the full palm visible. Start with your open han
 
 ## How it works
 
-The pretrained [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) estimates 21 landmarks per hand. RoboMaze tracks the center of the five finger bases relative to a neutral position, mirrors horizontal movement, and maps a stable displacement to a grid move. The maze engine checks each move for wall collisions and generates three reproducible layouts using seeded depth-first search.
+The pretrained [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) estimates 21 landmarks per hand. RoboMaze tracks the center of the five finger bases relative to a neutral position, mirrors horizontal movement, and maps a stable displacement to a grid move. The maze engine checks each move for wall collisions and generates six reproducible layouts using seeded depth-first search.
 
 <details>
 <summary><strong>✦ Trace a gesture from camera to maze</strong></summary>
@@ -85,4 +85,27 @@ The Pro power tower climbs through green and yellow toward the red bell. Hits at
 
 Two players pick robots, tile arenas, and a move style. Clasp hands with both thumbs up to calibrate the two-hand MediaPipe tracker. A geometric pin estimate must hold for 1.2 seconds to win. Tracking loss resets the pin timer, and referee buttons resolve physical pins the webcam cannot see. The pin rule is adapted from the [World Thumb Wrestling Championships](https://www.thumbwrestling.co.uk/thumb-wrestling-rules).
 
-To play without a camera, hold **A** (Player 1) or **L** (Player 2), or use the on-screen attack buttons. Holding an uncontested attack for 1.2 seconds wins the round. Simultaneous attacks reset the pin hold. Select **New round** for a rematch.
+To play without a camera, hold **A** (Player 1) or **L** (Player 2), or use the on-screen attack buttons. Holding an uncontested attack for 1.2 seconds wins the round. Simultaneous attacks reset the pin hold. Select **New round** to continue a best-of-three or best-of-five match, or **New match** to reset the match score. Referee awards are excluded from progression eligibility.
+
+## Progression and performance
+
+Player statistics and achievement-based color themes are stored in localStorage on this browser and origin. No account or API key is required. Maze progress counts completed levels; Dance records active tracked session seconds; Punch modes record camera-hit peak power; Wars records eligible completed match scores. Demo hits do not establish camera accuracy. Sequential cross-tab saves are reconciled, but simultaneous writes are not guaranteed atomic. Clearing site data removes saved progress.
+
+The animated modes display measured animation-frame cadence, rolling p95 frame interval and the fraction of intervals exceeding 33.33 ms. Graphics quality adapts to sustained low frame rates and reduced-motion preferences. These measurements exclude long interruptions and do not establish physical-device performance or camera-to-action latency.
+
+## Validation
+
+Use Node.js 22 and Python 3 from the repository root:
+
+```sh
+node --test tests/*.test.mjs
+npm install --no-save --package-lock=false @playwright/test@1.51.1
+npx playwright install chromium firefox webkit
+npx playwright test
+```
+
+On supported Linux systems, install browser dependencies with `npx playwright install --with-deps chromium firefox webkit`. The browser CI uses Ubuntu 24.04. Tests start their own local HTTP server; stop any existing server on port 8000 first.
+
+Browser automation covers camera-free startup, desktop and narrow viewports, manual/demo interactions, persistence and fullscreen fallback. It does not substitute for physical webcams, real mobile devices, assistive technology or held-out gesture evaluation.
+
+See [dataset protocol](tests/DATASET.md) and [release checklist](RELEASE.md). Accuracy, latency and frame-rate targets are not claimed as achieved until measured. Webcam frames are processed locally; enabling camera downloads external model/runtime resources. The optional landmark recorder exports local files; obtain consent before collecting them.

@@ -1,3 +1,4 @@
+import {createSkinSelection} from './skins.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 let activeMs=0;
@@ -7,6 +8,13 @@ import { cameraPoint, fingertipIndices } from './mechanics.mjs';
 
 const canvas = document.querySelector('#dance-canvas');
 const ctx = canvas.getContext('2d');
+const skinSelection=createSkinSelection({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},progression.snapshot());
+const skinPicker=document.createElement('select');skinPicker.setAttribute('aria-label','Robot skin');
+for(const s of skinSelection.options){const option=new Option(s.name+(s.unlocked?'':' (locked)'),s.id);option.disabled=!s.unlocked;skinPicker.add(option);}
+skinPicker.value=skinSelection.current().id;
+canvas.parentElement.after(skinPicker);
+function applySkin(){canvas.style.filter='hue-rotate('+skinSelection.current().hue+'deg)';}
+skinPicker.onchange=()=>{skinSelection.select(skinPicker.value);applySkin();};applySkin();
 const video = document.querySelector('#dance-video');
 const toggle = document.querySelector('#dance-toggle');
 const cameraButton = document.querySelector('#dance-camera');

@@ -1,3 +1,4 @@
+import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { drawCast, mountCastPicker } from './punch-cast.mjs';
@@ -9,6 +10,7 @@ const byId = id => document.getElementById(id);
 const video = byId('punch-video');
 const canvas = byId('punch-stage');
 const ctx = canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
 const button = byId('punch-camera');
 const { width, height } = canvas;
 const room = { left: 112, right: 568, top: 86, bottom: 354 };
@@ -122,7 +124,7 @@ const camera = handCamera({
   hand: (points, now) => {
     const { armed, hit } = detect(points, now, video.videoWidth / video.videoHeight);
     if (!ready) return;
-    if (hit) {launch(hit);progression.record('punch',Math.round(hit.power*100));}
+    if (hit) {launch(hit);progression.record('punch',Math.round(hit.power*100));cosmetic.refresh();}
     status(armed ? 'Finger loaded · flick outward' : 'Touch thumb to index or middle finger');
   },
   status: message => { if (!ready) status(message); },

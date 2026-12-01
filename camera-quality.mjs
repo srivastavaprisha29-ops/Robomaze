@@ -42,3 +42,17 @@ export function createHandednessStabilizer(required=3){
   return current;
  },reset(){current=candidate=null;count=0;}};
 }
+
+export function createAdaptiveCadence(){
+ let average=null,interval=15,slow=0,fast=0;
+ return {sample(ms){
+  if(!Number.isFinite(ms)||ms<0)return interval;
+  average=average===null?ms:.85*average+.15*ms;
+  if(average>interval*.8){slow++;fast=0;}
+  else if(average<interval*.4){fast++;slow=0;}
+  else {slow=fast=0;}
+  if(slow>=8){interval=Math.min(50,interval+5);slow=0;}
+  if(fast>=60){interval=Math.max(15,interval-5);fast=0;}
+  return interval;
+ },get interval(){return interval;}};
+}

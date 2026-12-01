@@ -43,7 +43,13 @@ export function createLandmarkFilter() {
         const dy = point.y - last[i].y;
         const response = Math.min(1, Math.hypot(dx, dy) / .045);
         const weight = 1 - Math.exp(-dt / (75 - 63 * response));
-        return { x: last[i].x + dx * weight, y: last[i].y + dy * weight };
+        return {
+          ...point,
+          x: last[i].x + dx * weight,
+          y: last[i].y + dy * weight,
+          z: Number.isFinite(point.z) && Number.isFinite(last[i].z)
+            ? last[i].z + (point.z - last[i].z) * weight : point.z,
+        };
       });
     }
     previousTime = now;

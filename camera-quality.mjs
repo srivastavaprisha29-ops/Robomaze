@@ -22,3 +22,23 @@ export async function acquireCamera(mediaDevices){
   catch(e){if(!['OverconstrainedError','NotReadableError'].includes(e.name)||i===profiles.length-1)throw e;}
  }
 }
+
+export function assessLighting(rgba){
+ if(!rgba.length||rgba.length%4) return null;
+ let sum=0,dark=0,bright=0,n=rgba.length/4;
+ for(let i=0;i<rgba.length;i+=4){
+  const y=.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];
+  sum+=y;dark+=Number(y<35);bright+=Number(y>235);
+ }
+ return {mean:sum/n,darkFraction:dark/n,brightFraction:bright/n,quality:dark/n>.65?'low-light':bright/n>.65?'overexposed':'normal'};
+}
+export function createHandednessStabilizer(required=3){
+ let current=null,candidate=null,count=0;
+ return {update(category){
+  const label=category?.categoryName;
+  if(!['Left','Right'].includes(label)||!(category.score>=.7)){candidate=null;count=0;return current;}
+  if(label!==candidate){candidate=label;count=0;}
+  if(++count>=required)current=label;
+  return current;
+ },reset(){current=candidate=null;count=0;}};
+}

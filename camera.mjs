@@ -1,4 +1,4 @@
-import {createCameraDiagnostics, acquireCamera} from './camera-quality.mjs';
+import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer} from './camera-quality.mjs';
 import { createGestureControl, createHandSteering, createLandmarkFilter } from './mechanics.mjs';
 
 export function validHand(points) {
@@ -22,9 +22,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
   const gesture = createGestureControl();
   const steering = createHandSteering();
   const filter = createLandmarkFilter();
+  const handedness = createHandednessStabilizer();
+  let lighting = null, handLabel = null;
 
   function resetGesture() {
     gesture.reset();
+    handedness.reset(); handLabel = null;
     steering.reset();
     filter(null, 0);
     if (hands) hands([], performance.now());
@@ -66,7 +69,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     }
     const run = { frame: 0, stream: null, events: new AbortController() };
     session = run;
-    diagnostics = createCameraDiagnostics();
+    diagnostics = createCameraDiagnostics(); lighting = null;
     state('loading');
     status('Allow camera access to continue.');
     try {
@@ -98,6 +101,10 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       stopInBackground();
       if (session !== run) return;
       state('live');
+      const preview = document.createElement('canvas');
+      preview.width = 32; preview.height = 24;
+      const ctx = preview.getContext('2d', {willReadFrequently:true});
+      let lastLight = -Infinity;
       let lastFrame = -1;
       let lastSample = -Infinity;
       let lastSeenFrame = -Infinity;
@@ -108,8 +115,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           diagnostics.sample(now);
           lastFrame = video.currentTime;
           lastSample = now;
-          let detected;
-          try { detected = tracker.detectForVideo(video, now).landmarks; }
+          if (ctx && now-lastLight>=500) {
+            lastLight=now;
+            try {ctx.drawImage(video,0,0,32,24);lighting=assessLighting(ctx.getImageData(0,0,32,24).data);} catch {lighting=null;}
+          }
+          let detected, result;
+          try { result = tracker.detectForVideo(video, now); detected = result.landmarks; }
           catch { stop('Hand tracking stopped. Try enabling the camera again.'); return; }
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
@@ -120,12 +131,14 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           }
           let [points] = detected;
           if (!usableHand(points, video.videoWidth / video.videoHeight)) points = null;
+          if (points) handLabel=handedness.update(result.handedness?.[0]?.[0]);
+          else {handedness.reset();handLabel=null;}
           points = rawHand ? points ?? null : filter(points ?? null, now);
           hand(points, now);
-          if (!direction) status(points ? "Hand linked · move your fingers" : "Show one open hand to link the robot");
+          if (!direction) status(points ? "Hand linked · move your fingers" : lighting?.quality==='low-light' ? 'Low light · improve lighting' : lighting?.quality==='overexposed' ? 'Bright light · reduce glare' : "Show one open hand to link the robot");
           else if (!points) {
             resetGesture();
-            status('Show one open hand to set your center');
+            status(lighting?.quality==='low-light' ? 'Low light · improve lighting' : lighting?.quality==='overexposed' ? 'Bright light · reduce glare' : 'Show one open hand to set your center');
           } else {
             const command = steering.update(points, video.videoWidth / video.videoHeight, now);
             if (!steering.calibrated) {
@@ -162,5 +175,5 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       stop(message);
     }
   }
-  return { start, stop, resetGesture, get active() { return session !== null; }, get diagnostics() { return {...diagnostics.snapshot(performance.now()), width:video.videoWidth, height:video.videoHeight, active:session!==null}; } };
+  return { start, stop, resetGesture, get active() { return session !== null; }, get diagnostics() { return {...diagnostics.snapshot(performance.now()), width:video.videoWidth, height:video.videoHeight, lighting, handedness:handLabel, active:session!==null}; } };
 }

@@ -60,14 +60,16 @@ export function createLandmarkFilter() {
 export function createHandSteering() {
   let neutral = null;
   let previous = null;
+  let neutralScale = null;
 
   function reset() {
     neutral = null;
     previous = null;
+    neutralScale = null;
   }
 
   function update(points, aspect) {
-    if (!points) {
+    if (!points || points.length !== 21 || !Number.isFinite(aspect) || aspect <= 0) {
       reset();
       return null;
     }
@@ -76,18 +78,23 @@ export function createHandSteering() {
       center.x += (1 - points[index].x) * aspect / fingerBases.length;
       center.y += points[index].y / fingerBases.length;
     }
+    const palm = Math.hypot((points[0].x - points[9].x) * aspect, points[0].y - points[9].y);
+    if (!Number.isFinite(palm) || palm < .015) { reset(); return null; }
     neutral ??= center;
-    const dx = center.x - neutral.x;
-    const dy = center.y - neutral.y;
+    neutralScale ??= palm;
+    // Normalize displacement to the calibrated palm size, with bounded distance adaptation.
+    const scale = Math.max(neutralScale * .5, Math.min(neutralScale * 2, palm));
+    const dx = (center.x - neutral.x) / scale;
+    const dy = (center.y - neutral.y) / scale;
     if (previous) {
       const [sx, sy] = directions[previous];
       const along = dx * sx + dy * sy;
       const across = Math.abs(dx * sy - dy * sx);
-      if (along >= .024 && across < along * 1.2) return previous;
+      if (along >= .24 && across < along * 1.2) return previous;
     }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const command = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= .045 ? command : null;
+    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= .45 ? command : null;
     return previous;
   }
 

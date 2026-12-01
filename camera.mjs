@@ -1,4 +1,4 @@
-import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer} from './camera-quality.mjs';
+import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence} from './camera-quality.mjs';
 import { createGestureControl, createHandSteering, createLandmarkFilter } from './mechanics.mjs';
 
 export function validHand(points) {
@@ -107,9 +107,10 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       let lastLight = -Infinity;
       let lastFrame = -1;
       let lastSample = -Infinity;
+      const cadence = createAdaptiveCadence();
       let lastSeenFrame = -Infinity;
       function tick(now) {
-        if (video.readyState >= 2 && video.currentTime !== lastFrame && now - lastSample >= 15) {
+        if (video.readyState >= 2 && video.currentTime !== lastFrame && now - lastSample >= cadence.interval) {
           if (now - lastSample > 350) resetGesture();
           lastSeenFrame = now;
           diagnostics.sample(now);
@@ -119,9 +120,11 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             lastLight=now;
             try {ctx.drawImage(video,0,0,32,24);lighting=assessLighting(ctx.getImageData(0,0,32,24).data);} catch {lighting=null;}
           }
+          const inferenceStart=performance.now();
           let detected, result;
           try { result = tracker.detectForVideo(video, now); detected = result.landmarks; }
           catch { stop('Hand tracking stopped. Try enabling the camera again.'); return; }
+          cadence.sample(performance.now()-inferenceStart);
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
             // Filtering is only safe after identity association, so pass raw hands unchanged.
@@ -131,7 +134,13 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           }
           let [points] = detected;
           if (!usableHand(points, video.videoWidth / video.videoHeight)) points = null;
-          if (points) handLabel=handedness.update(result.handedness?.[0]?.[0]);
+          if (points) {
+            const previous=handLabel;
+            handLabel=handedness.update(result.handedness?.[0]?.[0]);
+            if(previous!==null && handLabel!==previous){
+              gesture.reset(); steering.reset(); filter(null,0); hand(null,now);
+            }
+          }
           else {handedness.reset();handLabel=null;}
           points = rawHand ? points ?? null : filter(points ?? null, now);
           hand(points, now);

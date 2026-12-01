@@ -1,3 +1,4 @@
+import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { handCamera } from './camera.mjs';
@@ -11,6 +12,7 @@ const byId=id=>document.getElementById(id);
 const video=byId('wars-video');
 const canvas=byId('wars-canvas');
 const ctx=canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
 const {width,height}=canvas;
 const tracking=createThumbWar();
 let match=createMatch(3);
@@ -64,7 +66,7 @@ function win(player,now,source='manual'){
   if(winner!==null)return;
   winner=player;
   match.award(player,source);showScore();
-  const result=match.snapshot();if(result.winner!==null && result.history.every(r=>r.source!=='manual'))progression.record('wars',result.scores[result.winner]);
+  const result=match.snapshot();if(result.winner!==null && result.history.every(r=>r.source!=='manual'))progression.record('wars',result.scores[result.winner]);cosmetic.refresh();
   localControls.disabled=true;
   wonAt=now;
   players.forEach(select=>{select.disabled=true;});

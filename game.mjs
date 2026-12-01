@@ -96,7 +96,9 @@ function reset(levelIndex) {
   render();
 }
 
-function render() {
+const mazeLayer=document.createElement('canvas');
+let cachedTiles=null,cachedCamera=null;
+function drawStatic(ctx) {
   ctx.clearRect(0, 0, board.width, board.height);
   if (cameraLive) {
     // Darken the feed just enough to keep the maze readable over bright backgrounds.
@@ -142,6 +144,15 @@ function render() {
   ctx.fillRect(gx + 8, gy + 7, 12, 14);
   ctx.fillStyle = '#ffe776';
   ctx.fillRect(gx + 12, gy + 11, 4, 6);
+}
+function render() {
+  if(cachedTiles!==tiles || cachedCamera!==cameraLive){
+    mazeLayer.width=board.width;mazeLayer.height=board.height;
+    drawStatic(mazeLayer.getContext('2d'));
+    cachedTiles=tiles;cachedCamera=cameraLive;
+  }
+  ctx.clearRect(0,0,board.width,board.height);
+  ctx.drawImage(mazeLayer,0,0);
   if (robot.complete && robot.naturalWidth) ctx.drawImage(robot, x * cell + 2, y * cell + 2, 24, 24);
   else {
     ctx.fillStyle = '#7ef5b3';

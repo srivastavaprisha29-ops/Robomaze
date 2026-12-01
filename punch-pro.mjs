@@ -1,3 +1,4 @@
+import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { drawCast, mountCastPicker } from './punch-cast.mjs';
@@ -8,6 +9,7 @@ import { advanceBody, drawProCube, materials, viewDirection } from './pro-cube.m
 const get = id => document.getElementById(id);
 const canvas=get('pro-canvas');
 const ctx=canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
 const video=get('pro-video');
 const picker=get('pro-materials');
 const button=get('pro-camera');
@@ -89,7 +91,7 @@ const camera=handCamera({
   hand:(points,now)=>{
     const {armed,hit}=detect(points,now,video.videoWidth/video.videoHeight);
     if(!live)return;
-    if(hit){launch(hit);progression.record('punch-pro',Math.round(hit.power*100));}
+    if(hit){launch(hit);progression.record('punch-pro',Math.round(hit.power*100));cosmetic.refresh();}
     status(armed?'Finger loaded · flick outward':'Touch thumb to index or middle finger');
   },
   status:message=>{if(!live)status(message);},

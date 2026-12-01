@@ -1,5 +1,9 @@
 import { createGestureControl, createHandSteering, createLandmarkFilter } from './mechanics.mjs';
 
+export function validHand(points) {
+  return Array.isArray(points) && points.length === 21 && points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.z === undefined || Number.isFinite(p.z)));
+}
+
 const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -7,13 +11,11 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
   const gesture = createGestureControl();
   const steering = createHandSteering();
   const filter = createLandmarkFilter();
-  // Separate filter state for each tracked hand; do not mix two players' landmarks.
 
   function resetGesture() {
     gesture.reset();
     steering.reset();
     filter(null, 0);
-    handFilters.forEach(smooth => smooth(null, 0));
     if (hands) hands([], performance.now());
     else hand(null);
   }
@@ -98,11 +100,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
             // Filtering is only safe after identity association, so pass raw hands unchanged.
-            hands(detected, now);
+            hands(detected.filter(validHand), now);
             if (session === run) run.frame = requestAnimationFrame(tick);
             return;
           }
           let [points] = detected;
+          if (!validHand(points)) points = null;
           points = rawHand ? points ?? null : filter(points ?? null, now);
           hand(points, now);
           if (!direction) status(points ? "Hand linked · move your fingers" : "Show one open hand to link the robot");

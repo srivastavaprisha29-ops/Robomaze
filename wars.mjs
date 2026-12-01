@@ -3,12 +3,26 @@ import { cameraPoint } from './mechanics.mjs';
 import { drawCast } from './punch-cast.mjs';
 import { createThumbWar, pinDuration } from './thumb-war.mjs';
 
+import {createMatch} from './match.mjs';
+
 const byId=id=>document.getElementById(id);
 const video=byId('wars-video');
 const canvas=byId('wars-canvas');
 const ctx=canvas.getContext('2d');
 const {width,height}=canvas;
 const tracking=createThumbWar();
+let match=createMatch(3);
+const matchPanel=document.createElement('div');
+const format=document.createElement('select');
+format.setAttribute('aria-label','Match length');
+for(const n of [3,5])format.add(new Option('Best of '+n,String(n)));
+const score=document.createElement('span');
+score.setAttribute('aria-live','polite');
+const restart=document.createElement('button');restart.type='button';restart.textContent='New match';
+matchPanel.append(format,score,restart);
+byId('wars-reset').after(matchPanel);
+function showScore(){const s=match.snapshot();score.textContent=' · '+s.scores.join(' – ')+' · Round '+s.round+(s.winner===null?'':' · Match winner P'+(s.winner+1));}
+showScore();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const players=[byId('wars-p1'),byId('wars-p2')];
 const roster=[
@@ -46,13 +60,14 @@ function status(message){
 function win(player,now){
   if(winner!==null)return;
   winner=player;
+  match.award(player);showScore();
   localControls.disabled=true;
   wonAt=now;
   players.forEach(select=>{select.disabled=true;});
   byId('wars-award-1').disabled=true;
   byId('wars-award-2').disabled=true;
   const banner=byId('wars-winner');
-  banner.textContent='PLAYER '+(player+1)+' · '+roster[players[player].value][1]+' wins!';
+  banner.textContent='PLAYER '+(player+1)+' · '+roster[players[player].value][1]+(match.snapshot().winner!==null?' wins the match!':' wins the round!');
   banner.hidden=false;
   status('Round complete.');
 }
@@ -178,7 +193,9 @@ const camera=handCamera({
   },
 });
 byId('wars-camera').onclick=()=>camera.active?camera.stop():camera.start();
-byId('wars-reset').onclick=reset;
+byId('wars-reset').onclick=()=>{if(match.snapshot().winner!==null)return;match.next();reset();showScore();};
+restart.onclick=()=>{match.reset();reset();showScore();};
+format.onchange=()=>{match=createMatch(Number(format.value));reset();showScore();};
 byId('wars-award-1').onclick=()=>win(0,performance.now());
 byId('wars-award-2').onclick=()=>win(1,performance.now());
 const attackButtons=[byId('wars-strike-1'),byId('wars-strike-2')];

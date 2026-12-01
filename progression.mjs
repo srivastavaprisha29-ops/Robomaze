@@ -18,6 +18,7 @@ export function createProgression(storage,key='robomaze.progress.v1'){
   pending[mode]={best:Math.max(p.best,score),plays:Math.min(Number.MAX_SAFE_INTEGER,p.plays+1)};
   const next=snapshot();let persisted=false;
   try{storage.setItem(key,JSON.stringify({version:1,records:next}));Object.assign(records,next);for(const m of modes)delete pending[m];persisted=true;}catch{}
+  if(persisted&&typeof window!=='undefined')window.dispatchEvent(new Event('robomaze:progress'));
   return {...next[mode],persisted};
  }};
 }

@@ -113,7 +113,13 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             resetGesture();
             status('Show one open hand to set your center');
           } else {
-            const command = steering.update(points, video.videoWidth / video.videoHeight);
+            const command = steering.update(points, video.videoWidth / video.videoHeight, now);
+            if (!steering.calibrated) {
+              gesture.reset();
+              status('Hold your hand still to calibrate steering');
+              if (session === run) run.frame = requestAnimationFrame(tick);
+              return;
+            }
             const { phase, move } = gesture.update(command, now, mode());
             const labels = {
               ready: 'Ready · slide your hand to steer',

@@ -60,3 +60,12 @@ test('wars manual best of three and duplicate award protection',async({page})=>{
  await page.getByRole('button',{name:'New match',exact:true}).click();
  await expect(page.getByText(/Match winner P1/)).toHaveCount(0);
 });
+
+test('fullscreen fallback exposes state and Escape restores focus',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{get:()=>false}));
+ await page.goto('http://127.0.0.1:8000/punch-pro.html');
+ const button=page.getByRole('button',{name:'Fullscreen',exact:true});
+ await expect(button).toHaveAttribute('aria-pressed','false');await button.click();
+ const exit=page.getByRole('button',{name:'Exit fullscreen',exact:true});await expect(exit).toHaveAttribute('aria-pressed','true');
+ await page.keyboard.press('Escape');await expect(button).toHaveAttribute('aria-pressed','false');await expect(button).toBeFocused();
+});

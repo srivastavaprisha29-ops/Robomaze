@@ -1,3 +1,4 @@
+import {createCameraDiagnostics, acquireCamera} from './camera-quality.mjs';
 import { createGestureControl, createHandSteering, createLandmarkFilter } from './mechanics.mjs';
 
 export function validHand(points) {
@@ -31,6 +32,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
   }
 
   let session = null;
+  let diagnostics = createCameraDiagnostics();
   let detectorPromise;
   function detector() {
     detectorPromise ??= import(packageUrl + '/vision_bundle.mjs').then(async ({ FilesetResolver, HandLandmarker }) => {
@@ -64,10 +66,11 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     }
     const run = { frame: 0, stream: null, events: new AbortController() };
     session = run;
+    diagnostics = createCameraDiagnostics();
     state('loading');
     status('Allow camera access to continue.');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, frameRate: { ideal: 60 } }, audio: false });
+      const stream = await acquireCamera(navigator.mediaDevices);
       if (session !== run) {
         stream.getTracks().forEach(track => track.stop());
         return;
@@ -102,6 +105,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
         if (video.readyState >= 2 && video.currentTime !== lastFrame && now - lastSample >= 15) {
           if (now - lastSample > 350) resetGesture();
           lastSeenFrame = now;
+          diagnostics.sample(now);
           lastFrame = video.currentTime;
           lastSample = now;
           let detected;
@@ -158,5 +162,5 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       stop(message);
     }
   }
-  return { start, stop, resetGesture, get active() { return session !== null; } };
+  return { start, stop, resetGesture, get active() { return session !== null; }, get diagnostics() { return {...diagnostics.snapshot(performance.now()), width:video.videoWidth, height:video.videoHeight, active:session!==null}; } };
 }

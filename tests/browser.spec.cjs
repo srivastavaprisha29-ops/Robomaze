@@ -11,3 +11,21 @@ for(const [name,path] of [['Maze','index.html'],['Dance','arms.html'],['Punch','
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  });
 }
+
+test('saved progress refreshes profile locally and across tabs',async({page,context})=>{
+ const url='http://127.0.0.1:8000/index.html';
+ await page.goto(url);
+ const other=await context.newPage();await other.goto(url);
+ const save=(p,mode,score)=>p.evaluate(async({mode,score})=>{
+  const {createProgression}=await import('./progression.mjs');
+  return createProgression(localStorage).record(mode,score);
+ },{mode,score});
+ await save(page,'maze',6);
+ await expect(page.locator('#player-achievements')).toContainText('Unlocked: Maze Master');
+ await expect(other.locator('#player-achievements')).toContainText('Unlocked: Maze Master');
+ await save(other,'punch',100);
+ await expect(page.locator('#player-achievements')).toContainText('Unlocked: Overdrive');
+ await page.reload();
+ await expect(page.locator('#player-achievements')).toContainText('Unlocked: Maze Master');
+ await expect(page.locator('#player-achievements')).toContainText('Unlocked: Overdrive');
+});

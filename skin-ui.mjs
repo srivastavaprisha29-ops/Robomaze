@@ -3,7 +3,9 @@ import {createProgression} from './progression.mjs';
 export function mountSkinPicker(canvas){
  const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
  const picker=document.createElement('select');picker.setAttribute('aria-label','Arcade color theme');
- canvas.parentElement.after(picker);
+ picker.className='arcade-theme-picker';
+ const stage=canvas.closest('.play-view-stage');
+ (stage?.parentElement ?? canvas.parentElement).after(picker);
  let selection;
  function refresh(){
  selection=createSkinSelection(storage,createProgression(storage).snapshot());

@@ -4,6 +4,16 @@ export function validHand(points) {
   return Array.isArray(points) && points.length === 21 && points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.z === undefined || Number.isFinite(p.z)));
 }
 
+// Conservative geometry gate: never invent missing landmarks.
+export function usableHand(points, aspect = 1) {
+  if (!validHand(points) || !Number.isFinite(aspect) || aspect <= 0) return false;
+  const inside = points.filter(p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1).length;
+  const palm = Math.hypot((points[0].x-points[9].x)*aspect, points[0].y-points[9].y);
+  return inside >= 19 && [0,5,9,13,17].every(i => {
+    const p=points[i]; return p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+  }) && palm >= .015;
+}
+
 const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -100,12 +110,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
             // Filtering is only safe after identity association, so pass raw hands unchanged.
-            hands(detected.filter(validHand), now);
+            hands(detected.filter(p => usableHand(p, video.videoWidth / video.videoHeight)), now);
             if (session === run) run.frame = requestAnimationFrame(tick);
             return;
           }
           let [points] = detected;
-          if (!validHand(points)) points = null;
+          if (!usableHand(points, video.videoWidth / video.videoHeight)) points = null;
           points = rawHand ? points ?? null : filter(points ?? null, now);
           hand(points, now);
           if (!direction) status(points ? "Hand linked · move your fingers" : "Show one open hand to link the robot");

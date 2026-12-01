@@ -131,9 +131,15 @@ export function createGestureControl() {
     lastMove = -Infinity;
     lastCommand = null;
     needsRelease = false;
+    previousSample = null;
   }
 
+  let previousSample = null;
   function update(command, now, mode) {
+    if (!Number.isFinite(now)) { reset(); previousSample = null; return {phase:'ready'}; }
+    if (previousSample !== null && (now < previousSample || now - previousSample > 200)) reset();
+    previousSample = now;
+    if (command !== null && !Object.hasOwn(directions, command)) command = null;
     if (candidateSince === null || command !== candidate) {
       candidate = command;
       candidateSince = now;

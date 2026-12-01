@@ -1,3 +1,4 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
 import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
@@ -10,6 +11,8 @@ const get = id => document.getElementById(id);
 const canvas=get('pro-canvas');
 const ctx=canvas.getContext('2d');
 const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const video=get('pro-video');
 const picker=get('pro-materials');
 const button=get('pro-camera');
@@ -112,6 +115,7 @@ get('pro-demo').onclick=()=>{
 };
 
 function animate(now) {
+  graphicsQuality=monitorFrame(now);
   const dt=Math.min(.033,(now-(last??now))/1000);
   last=now;
   if(strike){

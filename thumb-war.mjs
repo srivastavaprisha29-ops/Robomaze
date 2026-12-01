@@ -1,5 +1,18 @@
 export const pinDuration = 1200;
 
+export function createPinVerifier(duration=pinDuration,maxGap=150){
+ let player=null,last=null,elapsed=0;
+ function reset(){player=null;last=null;elapsed=0;}
+ return {reset,update(candidate,now){
+  if((candidate!==0&&candidate!==1)||!Number.isFinite(now)){reset();return {pin:null,progress:0,winner:null};}
+  if(player!==candidate||last===null||now<=last||now-last>maxGap){reset();player=candidate;}
+  else elapsed+=now-last;
+  last=now;
+  const progress=Math.min(1,elapsed/duration);
+  return {pin:player,progress,winner:progress===1?player:null};
+ }};
+}
+
 const distance = (a,b,aspect) => Math.hypot((a.x-b.x)*aspect,a.y-b.y);
 function thumbContact(tip, base, end, aspect) {
   const dx=(end.x-base.x)*aspect, dy=end.y-base.y;
@@ -10,8 +23,9 @@ function thumbContact(tip, base, end, aspect) {
 }
 
 export function createThumbWar() {
-  let wrists, velocity, neutral, last, pinSince, pin;
-  function resetPin() { pin=null;pinSince=null; }
+  let wrists, velocity, neutral, last;
+  const verifier=createPinVerifier();
+  function resetPin() { verifier.reset(); }
   function reset() { wrists=null;velocity=null;neutral=null;last=null;resetPin(); }
   reset();
 
@@ -64,16 +78,16 @@ export function createThumbWar() {
         attacker[4].y < defender[4].y+.018 &&
         thumbContact(defender[4],attacker[2],attacker[4],aspect)<contactRadius;
     };
-    const candidate=pressing(a,b,0,1)?0:pressing(b,a,1,0)?1:null;
-    if(candidate!==pin){pin=candidate;pinSince=now;}
-    const progress=pin===null?0:Math.min(1,(now-pinSince)/pinDuration);
+    const first=pressing(a,b,0,1),second=pressing(b,a,1,0);
+    const candidate=first===second?null:first?0:1;
+    const {pin,progress,winner}=verifier.update(candidate,now);
     const motion=pose.map((thumb,i)=>{
       const down=neutral[i].height-thumb.height;
       const inward=(thumb.reach-neutral[i].reach)*(i===0?-1:1);
       return Math.min(1,Math.max(0,down,inward)*1.1);
     });
     if(candidate!==null)motion[candidate]=1;
-    return {phase:pin===null?'fight':'pin',hands:[a,b],motion,pin,progress,winner:progress===1?pin:null};
+    return {phase:pin===null?'fight':'pin',hands:[a,b],motion,pin,progress,winner};
   }
   return { update, reset };
 }

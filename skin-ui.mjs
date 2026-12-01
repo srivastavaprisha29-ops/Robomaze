@@ -15,7 +15,7 @@ export function mountSkinPicker(canvas){
  function apply(){canvas.style.filter='hue-rotate('+selection.current().hue+'deg)';}
  picker.addEventListener('focus',refresh);
  picker.addEventListener('change',()=>{selection.select(picker.value);apply();});
- window.addEventListener('pageshow',refresh);window.addEventListener('storage',refresh);
+ window.addEventListener('pageshow',refresh);window.addEventListener('storage',refresh);window.addEventListener('robomaze:progress',refresh);
  refresh();
  return {refresh};
 }

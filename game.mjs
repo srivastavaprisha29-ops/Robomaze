@@ -1,3 +1,4 @@
+import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { cameraPoint, directions, fingertipIndices, levels, makeMaze } from './mechanics.mjs';
@@ -6,6 +7,7 @@ import { handCamera } from './camera.mjs';
 const byId = id => document.getElementById(id);
 const board = byId('maze');
 const ctx = board.getContext('2d');
+const cosmetic=mountSkinPicker(board);
 const strings = byId('strings');
 const stringContext = strings.getContext('2d');
 const video = byId('video');
@@ -177,7 +179,7 @@ function move(command, source) {
   render();
   if (x === levels[index].width - 2 && y === levels[index].height - 2) {
     won = true;
-    progression.record('maze',index+1);
+    progression.record('maze',index+1);cosmetic.refresh();
     beep(740);
     byId('time').textContent = clock();
     const final = index === levels.length - 1;

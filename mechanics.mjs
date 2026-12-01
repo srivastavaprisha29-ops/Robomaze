@@ -66,18 +66,20 @@ export function createLandmarkFilter({ minCutoff = 2, beta = 8, derivativeCutoff
   };
 }
 
-export function createHandSteering() {
+export function createHandSteering({ calibrationMs = 180 } = {}) {
   let neutral = null;
   let previous = null;
   let neutralScale = null;
+  let samples = [], noise = 0, calibrated = false, lastTime = null;
 
   function reset() {
     neutral = null;
     previous = null;
     neutralScale = null;
+    samples = []; noise = 0; calibrated = false; lastTime = null;
   }
 
-  function update(points, aspect) {
+  function update(points, aspect, now) {
     if (!points || points.length !== 21 || !Number.isFinite(aspect) || aspect <= 0) {
       reset();
       return null;
@@ -89,25 +91,42 @@ export function createHandSteering() {
     }
     const palm = Math.hypot((points[0].x - points[9].x) * aspect, points[0].y - points[9].y);
     if (!Number.isFinite(palm) || palm < .015) { reset(); return null; }
+    if (Number.isFinite(now)) {
+      if (lastTime !== null && (now < lastTime || now - lastTime > 200)) reset();
+      lastTime = now;
+      if (!calibrated) {
+        const first = samples[0];
+        if (first && (Math.hypot(center.x-first.x,center.y-first.y) > palm*.12 || Math.abs(palm-first.palm)>first.palm*.2)) samples = [];
+        samples.push({...center,palm,now});
+        if (samples.length < 3 || now-samples[0].now < calibrationMs) return null;
+        neutral = {x:samples.reduce((s,p)=>s+p.x,0)/samples.length,y:samples.reduce((s,p)=>s+p.y,0)/samples.length};
+        neutralScale = samples.reduce((s,p)=>s+p.palm,0)/samples.length;
+        noise = Math.max(...samples.map(p=>Math.hypot(p.x-neutral.x,p.y-neutral.y)/neutralScale));
+        samples = []; calibrated = true;
+        return null;
+      }
+    }
     neutral ??= center;
     neutralScale ??= palm;
     // Normalize displacement to the calibrated palm size, with bounded distance adaptation.
     const scale = Math.max(neutralScale * .5, Math.min(neutralScale * 2, palm));
     const dx = (center.x - neutral.x) / scale;
     const dy = (center.y - neutral.y) / scale;
+    const activation = Math.min(.75, .45 + 3*noise);
+    const release = activation * (.24/.45);
     if (previous) {
       const [sx, sy] = directions[previous];
       const along = dx * sx + dy * sy;
       const across = Math.abs(dx * sy - dy * sx);
-      if (along >= .24 && across < along * 1.2) return previous;
+      if (along >= release && across < along * 1.2) return previous;
     }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const command = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= .45 ? command : null;
+    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation ? command : null;
     return previous;
   }
 
-  return { update, reset };
+  return { update, reset, get calibrated() { return calibrated; } };
 }
 
 export function cameraPoint(point, videoWidth, videoHeight, boardWidth, boardHeight) {

@@ -1,3 +1,4 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
 import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
@@ -11,6 +12,8 @@ const video = byId('punch-video');
 const canvas = byId('punch-stage');
 const ctx = canvas.getContext('2d');
 const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const button = byId('punch-camera');
 const { width, height } = canvas;
 const room = { left: 112, right: 568, top: 86, bottom: 354 };
@@ -107,6 +110,7 @@ function render() {
 }
 
 function animate(now) {
+  graphicsQuality=monitorFrame(now);
   advance(Math.min(32, now - (previous ?? now)) / 1000);
   previous = now;
   render();

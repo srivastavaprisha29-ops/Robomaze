@@ -14,10 +14,11 @@ export function createPinVerifier(duration=pinDuration,maxGap=150){
 }
 
 const distance = (a,b,aspect) => Math.hypot((a.x-b.x)*aspect,a.y-b.y);
-function thumbContact(tip, base, end, aspect) {
+export function thumbContact(tip, base, end, aspect) {
   const dx=(end.x-base.x)*aspect, dy=end.y-base.y;
   const px=(tip.x-base.x)*aspect, py=tip.y-base.y;
   const length=dx*dx+dy*dy;
+  if(length<1e-8)return Infinity;
   const t=length ? Math.max(0,Math.min(1,(px*dx+py*dy)/length)) : 0;
   return Math.hypot(px-t*dx,py-t*dy);
 }
@@ -70,13 +71,14 @@ export function createThumbWar() {
       if(linked && height.every(n=>n>.18))neutral=pose;
       else return {phase:linked?'thumbs-up':'clasp',hands:[a,b]};
     }
-    if(!linked){resetPin();return {phase:'clasp',hands:[a,b]};}
+    if(!linked){resetPin();neutral=null;return {phase:'clasp',hands:[a,b]};}
     const contactRadius=Math.max(.023,(scale[0]+scale[1])*.16);
     const pressing=(attacker,defender,i,j)=>{
       const drop=neutral[j].height-height[j];
       return drop>.52 && height[j]<.12 && drop>neutral[i].height-height[i]+.28 &&
         attacker[4].y < defender[4].y+.018 &&
-        thumbContact(defender[4],attacker[2],attacker[4],aspect)<contactRadius;
+        Math.min(thumbContact(defender[4],attacker[2],attacker[3],aspect),
+          thumbContact(defender[4],attacker[3],attacker[4],aspect))<contactRadius;
     };
     const first=pressing(a,b,0,1),second=pressing(b,a,1,0);
     const candidate=first===second?null:first?0:1;

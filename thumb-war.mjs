@@ -24,22 +24,22 @@ export function thumbContact(tip, base, end, aspect) {
 }
 
 export function createThumbWar() {
-  let wrists, velocity, neutral, last;
+  let wrists, velocity, neutral, last, interrupted=false;
   const verifier=createPinVerifier();
   function resetPin() { verifier.reset(); }
-  function reset() { wrists=null;velocity=null;neutral=null;last=null;resetPin(); }
+  function reset() { wrists=null;velocity=null;neutral=null;last=null;interrupted=false;resetPin(); }
   reset();
 
   function update(hands, now, aspect) {
     if(!Number.isFinite(now) || hands.length!==2 || hands.some(h=>h.length!==21 || h.some(p=>!p || !Number.isFinite(p.x) || !Number.isFinite(p.y))) || !Number.isFinite(aspect) || aspect<=0){
-      resetPin();
+      resetPin();interrupted=true;velocity=null;
       if(last!==null && (!Number.isFinite(now) || now-last>750 || now<last)) reset();
       return { phase:'missing' };
     }
     if(last!==null && (now<=last || now-last>750)){reset();return {phase:'relink'};}
     let [a,b]=hands;
     const separation=distance(a[0],b[0],aspect);
-    if(separation<.075){resetPin();return {phase:'ambiguous'};}
+    if(separation<.075){resetPin();interrupted=true;velocity=null;return {phase:'ambiguous'};}
     if(last!==null && now-last>250) resetPin();
     if(wrists){
       const dt=Math.min(100,now-last);
@@ -60,6 +60,7 @@ export function createThumbWar() {
     })) : null;
     wrists=next;
     last=now;
+    if(interrupted){neutral=null;velocity=null;interrupted=false;resetPin();}
     const scale=[a,b].map(h=>Math.max(.03,distance(h[0],h[9],aspect)));
     const pose=[a,b].map((h,i)=>({
       height:(h[2].y-h[4].y)/scale[i],

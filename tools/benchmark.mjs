@@ -8,6 +8,6 @@ const report=benchmarkGestures(dataset.trials);
 const positives=dataset.trials.filter(t=>t.expected!==null).length;
 const negatives=dataset.trials.length-positives;
 const coverage=['up','down','left','right'].every(d=>dataset.trials.some(t=>t.expected===d));
-const gate={coverage:coverage && positives>=100 && negatives>=100,accuracy:report.accuracy>=.95,falseActivation:report.falseActivationRate!==null && report.falseActivationRate<.02,latency:report.p95LatencyMs!==null && report.p95LatencyMs<100};
+const gate={independentOnset:dataset.onsetType==='annotated',coverage:coverage && positives>=100 && negatives>=100,accuracy:report.accuracy>=.95,falseActivation:report.falseActivationRate!==null && report.falseActivationRate<.02,latency:report.p95LatencyMs!==null && report.p95LatencyMs<100};
 console.log(JSON.stringify({ ...report,gate,passed:Object.values(gate).every(Boolean)},null,2));
 if(process.argv.includes('--gate') && !Object.values(gate).every(Boolean)) process.exitCode=1;

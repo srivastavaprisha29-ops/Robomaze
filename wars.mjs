@@ -1,3 +1,4 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
 import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
@@ -13,6 +14,8 @@ const video=byId('wars-video');
 const canvas=byId('wars-canvas');
 const ctx=canvas.getContext('2d');
 const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const {width,height}=canvas;
 const tracking=createThumbWar();
 let match=createMatch(3);
@@ -132,13 +135,14 @@ function tiles(){
   }
 }
 function render(now){
+  graphicsQuality=monitorFrame(now);
   if(!camera.active && winner===null)updateLocalRound(now);
   ctx.clearRect(0,0,width,height);
   ctx.fillStyle=cameraLive?'#120b224d':'#170d29';
   ctx.fillRect(0,0,width,height);
   tiles();
   const move=byId('wars-style').value;
-  const finish=winner===null?0:reducedMotion.matches?1:Math.min(1,(now-wonAt)/640);
+  const finish=winner===null?0:(reducedMotion.matches||graphicsQuality==='low')?1:Math.min(1,(now-wonAt)/640);
   const motion=sample.motion??[0,0];
   for(let i=0;i<2;i++){
     const side=i===0?1:-1;

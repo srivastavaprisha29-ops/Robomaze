@@ -1,3 +1,5 @@
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { cameraPoint, directions, fingertipIndices, levels, makeMaze } from './mechanics.mjs';
 import { handCamera } from './camera.mjs';
 
@@ -175,6 +177,7 @@ function move(command, source) {
   render();
   if (x === levels[index].width - 2 && y === levels[index].height - 2) {
     won = true;
+    progression.record('maze',index+1);
     beep(740);
     byId('time').textContent = clock();
     const final = index === levels.length - 1;

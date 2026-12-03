@@ -97,7 +97,7 @@ function artwork(ctx, index, w, h, colors) {
   }
 }
 
-export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot, burst = 0) {
+export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot, burst = 0, lowQuality = false) {
   const {width:w,height:h} = ctx.canvas;
   const colors=materials[index].colors;
   const project = ([x,y,z]) => {
@@ -114,19 +114,17 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
     ctx.clip();
     const [a,b,c,d]=screen;
     ctx.transform((b[0]-a[0])/220,(b[1]-a[1])/220,(d[0]-a[0])/220,(d[1]-a[1])/220,a[0],a[1]);
-    const gradient=ctx.createLinearGradient(0,0,220,220);
-    gradient.addColorStop(0,colors[0]);
-    gradient.addColorStop(.58,colors[1]);
-    gradient.addColorStop(1,colors[0]);
+    let gradient=colors[0];
+    if(!lowQuality){gradient=ctx.createLinearGradient(0,0,220,220);gradient.addColorStop(0,colors[0]);gradient.addColorStop(.58,colors[1]);gradient.addColorStop(1,colors[0]);}
     ctx.globalAlpha=depth>=0 ? .68 : .23;
     ctx.fillStyle=gradient;
     // Overscan the affine pattern to fill the clipped perspective quadrilateral.
     ctx.fillRect(-200,-200,640,640);
     ctx.globalAlpha=depth>=0 ? .85 : .48;
     ctx.lineWidth=2.8;
-    artwork(ctx,index,220,220,colors);
+    if(!lowQuality)artwork(ctx,index,220,220,colors);
     ctx.restore();
-    if (burst > 0) {
+    if (burst > 0 && !lowQuality) {
       ctx.save();
       polygon(ctx,screen);
       ctx.clip();
@@ -156,6 +154,22 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
     ctx.strokeStyle=colors[3];
     ctx.lineWidth=collision?.face===i ? 2+collision.strength*8 : 2;
     ctx.stroke();
+    if(collision?.face===i && collision.strength>0){
+      ctx.save();
+      polygon(ctx,screen);ctx.clip();
+      const center=screen.reduce((s,p)=>[s[0]+p[0]/4,s[1]+p[1]/4],[0,0]);
+      const radius=Math.min(w,h)*(.06+.18*(1-collision.strength));
+      ctx.globalAlpha=Math.min(1,collision.strength);
+      ctx.strokeStyle=colors[3];ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(center[0],center[1],radius,0,Math.PI*2);ctx.stroke();
+      const count=lowQuality?4:8;
+      for(let k=0;k<count;k++){
+        const a=k*2*Math.PI/count;
+        ctx.beginPath();ctx.moveTo(center[0]+Math.cos(a)*radius,center[1]+Math.sin(a)*radius);
+        ctx.lineTo(center[0]+Math.cos(a)*radius*1.5,center[1]+Math.sin(a)*radius*1.5);ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   ordered.filter(face=>face.depth>=0).forEach(drawFace);
   const [x,y,scale]=project(rotate(robot,yaw,pitch));
@@ -164,18 +178,29 @@ export function drawProCube(ctx, index, yaw, pitch, robot, collision, paintRobot
 }
 
 export function advanceBody(position, velocity, dt) {
-  let collision = null;
-  const walls = [[4,5],[2,3],[0,1]];
-  for (let axis=0;axis<3;axis++) {
-    position[axis]+=velocity[axis]*dt;
-    if (Math.abs(position[axis])>.83) {
-      const side=position[axis]>0 ? 1 : 0;
-      const strength=Math.min(1,Math.abs(velocity[axis])/6);
-      if (!collision || strength>collision.strength) collision={face:walls[axis][side],strength};
-      position[axis]=side ? .83 : -.83;
-      velocity[axis]*=-.56;
+  if(!Number.isFinite(dt)||dt<=0||position.length!==3||velocity.length!==3||![...position,...velocity].every(Number.isFinite))return null;
+  const walls=[[4,5],[2,3],[0,1]], bound=.83, restitution=.56;
+  let remaining=Math.min(dt,.1), collision=null;
+  for(let i=0;i<3;i++)position[i]=Math.max(-bound,Math.min(bound,position[i]));
+  for(let step=0;step<32&&remaining>1e-9;step++){
+    const times=velocity.map((v,i)=>v===0?Infinity:Math.max(0,((v>0?bound:-bound)-position[i])/v));
+    const t=Math.min(...times);
+    const travel=Math.min(t,remaining);
+    for(let i=0;i<3;i++)position[i]+=velocity[i]*travel;
+    remaining-=travel;
+    if(t>travel||!Number.isFinite(t))break;
+    for(let i=0;i<3;i++){
+      if(Math.abs(times[i]-t)>1e-9)continue;
+      const side=velocity[i]>0?1:0;
+      const speed=Math.abs(velocity[i]);
+      const strength=Math.min(1,speed/6);
+      const impact={face:walls[i][side],strength,speed,normal:[0,0,0]};
+      impact.normal[i]=side?-1:1;
+      if(!collision||speed>collision.speed)collision=impact;
+      position[i]=side?bound:-bound;
+      velocity[i]*=-restitution;
     }
-    velocity[axis]*=Math.exp(-1.2*dt);
   }
+  for(let i=0;i<3;i++){position[i]=Math.max(-bound,Math.min(bound,position[i]));velocity[i]*=Math.exp(-1.2*Math.min(dt,.1));}
   return collision;
 }

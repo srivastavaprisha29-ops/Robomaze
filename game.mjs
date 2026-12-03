@@ -1,9 +1,13 @@
+import {mountSkinPicker} from './skin-ui.mjs';
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { cameraPoint, directions, fingertipIndices, levels, makeMaze } from './mechanics.mjs';
 import { handCamera } from './camera.mjs';
 
 const byId = id => document.getElementById(id);
 const board = byId('maze');
 const ctx = board.getContext('2d');
+const cosmetic=mountSkinPicker(board);
 const strings = byId('strings');
 const stringContext = strings.getContext('2d');
 const video = byId('video');
@@ -92,7 +96,9 @@ function reset(levelIndex) {
   render();
 }
 
-function render() {
+const mazeLayer=document.createElement('canvas');
+let cachedTiles=null,cachedCamera=null;
+function drawStatic(ctx) {
   ctx.clearRect(0, 0, board.width, board.height);
   if (cameraLive) {
     // Darken the feed just enough to keep the maze readable over bright backgrounds.
@@ -138,6 +144,15 @@ function render() {
   ctx.fillRect(gx + 8, gy + 7, 12, 14);
   ctx.fillStyle = '#ffe776';
   ctx.fillRect(gx + 12, gy + 11, 4, 6);
+}
+function render() {
+  if(cachedTiles!==tiles || cachedCamera!==cameraLive){
+    mazeLayer.width=board.width;mazeLayer.height=board.height;
+    drawStatic(mazeLayer.getContext('2d'));
+    cachedTiles=tiles;cachedCamera=cameraLive;
+  }
+  ctx.clearRect(0,0,board.width,board.height);
+  ctx.drawImage(mazeLayer,0,0);
   if (robot.complete && robot.naturalWidth) ctx.drawImage(robot, x * cell + 2, y * cell + 2, 24, 24);
   else {
     ctx.fillStyle = '#7ef5b3';
@@ -175,6 +190,7 @@ function move(command, source) {
   render();
   if (x === levels[index].width - 2 && y === levels[index].height - 2) {
     won = true;
+    progression.record('maze',index+1);cosmetic.refresh();
     beep(740);
     byId('time').textContent = clock();
     const final = index === levels.length - 1;

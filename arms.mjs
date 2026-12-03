@@ -1,8 +1,18 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
+import {mountSkinPicker} from './skin-ui.mjs';
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
+let activeMs=0;
+function saveDance(){if(activeMs>=1000)progression.record('dance',Math.floor(activeMs/1000));cosmetic.refresh();activeMs=0;}
 import { handCamera } from './camera.mjs';
 import { cameraPoint, fingertipIndices } from './mechanics.mjs';
 
 const canvas = document.querySelector('#dance-canvas');
 const ctx = canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
+
 const video = document.querySelector('#dance-video');
 const toggle = document.querySelector('#dance-toggle');
 const cameraButton = document.querySelector('#dance-camera');
@@ -113,7 +123,7 @@ function render() {
   if (points && video.videoWidth && video.videoHeight) {
     ctx.save();
     ctx.shadowColor = '#ffe776';
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = graphicsQuality==='high'?8:0;
     fingertipIndices.forEach((index, finger) => {
       const tip = cameraPoint(points[index], video.videoWidth, video.videoHeight, width, height);
       line([[tip.x, tip.y], ends[finger]], '#ffe776', 1.6);
@@ -124,7 +134,9 @@ function render() {
 }
 
 function animate(now) {
+  graphicsQuality=monitorFrame(now);
   if (previous !== null && playing) time += Math.min(now - previous, 50) / 1000;
+  if(previous!==null && points && !video.hidden && !document.hidden && (playing||routine.value==='puppet'))activeMs+=Math.max(0,Math.min(now-previous,50));
   previous = now;
   render();
   frame = requestAnimationFrame(animate);
@@ -135,10 +147,12 @@ function syncToggle() {
 }
 syncToggle();
 toggle.onclick = () => {
+  if(playing)saveDance();
   playing = !playing;
   syncToggle();
 };
 routine.onchange = () => {
+  saveDance();
   time = 0;
   toggle.hidden = routine.value === 'puppet';
 };
@@ -147,12 +161,14 @@ const camera = handCamera({
   hand: result => { points = result; },
   status: message => { if (status.textContent !== message) status.textContent = message; },
   state: state => {
+    if(state!=='live')saveDance();
     video.hidden = state !== 'live';
     cameraButton.textContent = state === 'live' ? 'Disable camera' : state === 'loading' ? 'Cancel camera' : 'Enable camera';
   },
 });
 cameraButton.onclick = () => camera.active ? camera.stop() : camera.start();
 window.addEventListener('pagehide', () => {
+  saveDance();
   camera.stop();
   cancelAnimationFrame(frame);
 });

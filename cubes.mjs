@@ -86,16 +86,17 @@ export function drawCube(ctx, cube, room) {
   ctx.restore();
 }
 
-export function drawCubeImpact(ctx, cube, x, y, impact) {
+export function drawCubeImpact(ctx, cube, x, y, impact, lowQuality = false) {
   ctx.save();
   ctx.globalAlpha = impact;
   ctx.strokeStyle = cube.spark;
   ctx.fillStyle = cube.spark;
   ctx.shadowColor = cube.edge;
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = lowQuality ? 0 : 12;
   const spread = 13 + (1-impact)*70;
-  for (let i=0; i<8; i++) {
-    const angle = i*Math.PI/4;
+  const count=lowQuality?4:8;
+  for (let i=0; i<count; i++) {
+    const angle = i*2*Math.PI/count;
     motif(ctx,cube.id,x+Math.cos(angle)*spread,y+Math.sin(angle)*spread,4+impact*8);
   }
   ctx.restore();

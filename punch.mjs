@@ -1,3 +1,7 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
+import {mountSkinPicker} from './skin-ui.mjs';
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { drawCast, mountCastPicker } from './punch-cast.mjs';
 import { handCamera } from './camera.mjs';
 import { cubes, drawCube, drawCubeImpact } from './cubes.mjs';
@@ -7,6 +11,9 @@ const byId = id => document.getElementById(id);
 const video = byId('punch-video');
 const canvas = byId('punch-stage');
 const ctx = canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const button = byId('punch-camera');
 const { width, height } = canvas;
 const room = { left: 112, right: 568, top: 86, bottom: 354 };
@@ -94,7 +101,7 @@ function render() {
   ctx.fillStyle = video.hidden ? '#17112c55' : '#10091e65';
   ctx.fillRect(0, 0, width, height);
   drawCube(ctx, selectedCube, room);
-  if (wall && impact > 0) drawCubeImpact(ctx, selectedCube, impactX, impactY, impact);
+  if (wall && impact > 0) drawCubeImpact(ctx, selectedCube, impactX, impactY, impact, graphicsQuality==='low');
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -103,6 +110,7 @@ function render() {
 }
 
 function animate(now) {
+  graphicsQuality=monitorFrame(now);
   advance(Math.min(32, now - (previous ?? now)) / 1000);
   previous = now;
   render();
@@ -120,7 +128,7 @@ const camera = handCamera({
   hand: (points, now) => {
     const { armed, hit } = detect(points, now, video.videoWidth / video.videoHeight);
     if (!ready) return;
-    if (hit) launch(hit);
+    if (hit) {launch(hit);progression.record('punch',Math.round(hit.power*100));cosmetic.refresh();}
     status(armed ? 'Finger loaded · flick outward' : 'Touch thumb to index or middle finger');
   },
   status: message => { if (!ready) status(message); },

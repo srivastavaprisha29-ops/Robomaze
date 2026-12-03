@@ -1,3 +1,7 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
+import {mountSkinPicker} from './skin-ui.mjs';
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { drawCast, mountCastPicker } from './punch-cast.mjs';
 import { handCamera } from './camera.mjs';
 import { createFlickDetector } from './flick.mjs';
@@ -6,6 +10,9 @@ import { advanceBody, drawProCube, materials, viewDirection } from './pro-cube.m
 const get = id => document.getElementById(id);
 const canvas=get('pro-canvas');
 const ctx=canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const video=get('pro-video');
 const picker=get('pro-materials');
 const button=get('pro-camera');
@@ -87,7 +94,7 @@ const camera=handCamera({
   hand:(points,now)=>{
     const {armed,hit}=detect(points,now,video.videoWidth/video.videoHeight);
     if(!live)return;
-    if(hit)launch(hit);
+    if(hit){launch(hit);progression.record('punch-pro',Math.round(hit.power*100));cosmetic.refresh();}
     status(armed?'Finger loaded · flick outward':'Touch thumb to index or middle finger');
   },
   status:message=>{if(!live)status(message);},
@@ -108,6 +115,7 @@ get('pro-demo').onclick=()=>{
 };
 
 function animate(now) {
+  graphicsQuality=monitorFrame(now);
   const dt=Math.min(.033,(now-(last??now))/1000);
   last=now;
   if(strike){
@@ -127,9 +135,9 @@ function animate(now) {
   if(collision)collision.strength-=dt*2;
   collision=advanceBody(position,velocity,dt) ?? (collision?.strength>0?collision:null);
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  drawProCube(ctx,material,yaw,pitch,position,collision,(x,y,size)=>{
+  drawProCube(ctx,material,yaw,pitch,position,reduceMotion.matches?null:collision,(x,y,size)=>{
     drawCast(ctx, selectedRobot(), x-size/2, y-size/2, size);
-  },burst);
+  },reduceMotion.matches?0:burst,graphicsQuality==='low');
   frame=requestAnimationFrame(animate);
 }
 window.addEventListener('pagehide',()=>{camera.stop();cancelAnimationFrame(frame);});

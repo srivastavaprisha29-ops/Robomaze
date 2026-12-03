@@ -169,3 +169,23 @@ footer{color:var(--muted);margin-top:12px;font-size:8px}footer a{color:var(--min
 .play-view-active #wars-local .hint{display:none}
 .play-view-active #wars-local .dance-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 .play-view-active #wars-local button{min-height:44px}
+
+/* Responsive arcade controls; retain intrinsic canvas coordinates. */
+.dashboard > *, .play-view, .play-view-stage {min-width:0}
+.arcade-theme-picker {display:block;width:100%;max-width:24rem;margin:8px 0;padding:8px;color:var(--ink);background:#251439;border:1px solid #8b62ac;font:inherit}
+.arcade-performance {display:block;margin:6px 0;font-variant-numeric:tabular-nums}
+.hud,.under {flex-wrap:wrap}
+@media(max-width:420px){
+ .top,footer{flex-wrap:wrap}
+ .dashboard{padding:8px;gap:10px}
+ .arcade-theme-picker{min-height:44px;font-size:16px}
+ .overlay{overflow:auto}
+ .overlay h2{font-size:clamp(10px,3vw,16px)}
+ .play-view-active .dpad{grid-template-columns:repeat(4,minmax(44px,1fr));max-width:100%}
+ .cube-picker{gap:5px}
+ .cube-option{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+ button:active{transform:none}
+ .scene img{animation:none}
+}

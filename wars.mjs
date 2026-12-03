@@ -1,14 +1,36 @@
+import {mountFrameMonitor} from './frame-quality.mjs';
+import {mountSkinPicker} from './skin-ui.mjs';
+import {createProgression} from './progression.mjs';
+const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 import { handCamera } from './camera.mjs';
 import { cameraPoint } from './mechanics.mjs';
 import { drawCast } from './punch-cast.mjs';
 import { createThumbWar, pinDuration } from './thumb-war.mjs';
 
+import {createMatch} from './match.mjs';
+
 const byId=id=>document.getElementById(id);
 const video=byId('wars-video');
 const canvas=byId('wars-canvas');
 const ctx=canvas.getContext('2d');
+const cosmetic=mountSkinPicker(canvas);
+const monitorFrame=mountFrameMonitor(canvas);
+let graphicsQuality='high';
 const {width,height}=canvas;
 const tracking=createThumbWar();
+let match=createMatch(3);
+const matchPanel=document.createElement('div');
+const format=document.createElement('select');
+format.setAttribute('aria-label','Match length');
+for(const n of [3,5])format.add(new Option('Best of '+n,String(n)));
+const score=document.createElement('span');
+score.setAttribute('aria-live','polite');
+const restart=document.createElement('button');restart.type='button';restart.textContent='New match';
+const history=document.createElement('ol');history.setAttribute('aria-label','Round history');
+matchPanel.append(format,score,restart,history);
+byId('wars-reset').after(matchPanel);
+function showScore(){const s=match.snapshot();history.replaceChildren(...s.history.map(r=>{const li=document.createElement('li');li.textContent='Round '+r.round+': P'+(r.player+1)+' · '+r.source;return li;}));score.textContent=' · '+s.scores.join(' – ')+' · Round '+s.round+(s.winner===null?'':' · Match winner P'+(s.winner+1));}
+showScore();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const players=[byId('wars-p1'),byId('wars-p2')];
 const roster=[
@@ -43,16 +65,18 @@ function status(message){
   const el=byId('wars-status');
   if(el.textContent!==message)el.textContent=message;
 }
-function win(player,now){
+function win(player,now,source='manual'){
   if(winner!==null)return;
   winner=player;
+  match.award(player,source);showScore();
+  const result=match.snapshot();if(result.winner!==null && result.history.every(r=>r.source!=='manual'))progression.record('wars',result.scores[result.winner]);cosmetic.refresh();
   localControls.disabled=true;
   wonAt=now;
   players.forEach(select=>{select.disabled=true;});
   byId('wars-award-1').disabled=true;
   byId('wars-award-2').disabled=true;
   const banner=byId('wars-winner');
-  banner.textContent='PLAYER '+(player+1)+' · '+roster[players[player].value][1]+' wins!';
+  banner.textContent='PLAYER '+(player+1)+' · '+roster[players[player].value][1]+(match.snapshot().winner!==null?' wins the match!':' wins the round!');
   banner.hidden=false;
   status('Round complete.');
 }
@@ -72,7 +96,7 @@ function updateLocalRound(now){
   const progress=candidate===null?0:Math.min(1,(now-localPinSince)/pinDuration);
   sample={motion:[Number(first),Number(second)]};
   byId('wars-pin').value=progress;
-  if(progress===1)win(candidate,now);
+  if(progress===1)win(candidate,now,'local');
   else if(candidate!==null)status('Player '+(candidate+1)+' is holding a pin…');
   else if(first && second)status('Both robots are attacking. Pin reset.');
   else if(wasAttacking)status('Enable the camera or hold an attack to play.');
@@ -111,13 +135,14 @@ function tiles(){
   }
 }
 function render(now){
+  graphicsQuality=monitorFrame(now);
   if(!camera.active && winner===null)updateLocalRound(now);
   ctx.clearRect(0,0,width,height);
   ctx.fillStyle=cameraLive?'#120b224d':'#170d29';
   ctx.fillRect(0,0,width,height);
   tiles();
   const move=byId('wars-style').value;
-  const finish=winner===null?0:reducedMotion.matches?1:Math.min(1,(now-wonAt)/640);
+  const finish=winner===null?0:(reducedMotion.matches||graphicsQuality==='low')?1:Math.min(1,(now-wonAt)/640);
   const motion=sample.motion??[0,0];
   for(let i=0;i<2;i++){
     const side=i===0?1:-1;
@@ -161,7 +186,7 @@ const camera=handCamera({
     if(!cameraLive || winner!==null)return;
     sample=tracking.update(hands,now,video.videoWidth/video.videoHeight);
     byId('wars-pin').value=sample.progress??0;
-    if(sample.winner!=null)win(sample.winner,now);
+    if(sample.winner!=null)win(sample.winner,now,'camera');
     else status(sample.phase==='pin'?'Player '+(sample.pin+1)+' is holding a pin…':instructions[sample.phase]);
   },
   status:message=>{if(winner===null)status(message);},
@@ -178,7 +203,9 @@ const camera=handCamera({
   },
 });
 byId('wars-camera').onclick=()=>camera.active?camera.stop():camera.start();
-byId('wars-reset').onclick=reset;
+byId('wars-reset').onclick=()=>{if(match.snapshot().winner!==null)return;match.next();reset();showScore();};
+restart.onclick=()=>{match.reset();reset();showScore();};
+format.onchange=()=>{match=createMatch(Number(format.value));reset();showScore();};
 byId('wars-award-1').onclick=()=>win(0,performance.now());
 byId('wars-award-2').onclick=()=>win(1,performance.now());
 const attackButtons=[byId('wars-strike-1'),byId('wars-strike-2')];

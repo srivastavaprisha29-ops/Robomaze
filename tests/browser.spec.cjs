@@ -52,13 +52,29 @@ test('3D punch demo changes power',async({page})=>{
  await page.goto(base+'punch-pro.html');await page.locator('#pro-demo').click();
  await expect.poll(async()=>parseInt(await page.locator('#pro-value').textContent())).toBeGreaterThan(0);
 });
-test('wars manual best of three and duplicate award protection',async({page})=>{
- await page.goto(base+'wars.html');await page.locator('#wars-award-1').click();
- await page.locator('#wars-award-2').click();await expect(page.getByText('Round 1: P1 · manual',{exact:true})).toHaveCount(1);
- await page.locator('#wars-reset').click();await page.locator('#wars-award-1').click();
- await expect(page.getByText(/Match winner P1/)).toBeVisible();
+test('wars referee awards follow best-of-three scoring and protect completed rounds',async({page})=>{
+ await page.goto(base+'wars.html');
+ await page.getByText('Referee controls',{exact:true}).click();
+ await expect(page.locator('#wars-award-1')).toBeVisible();
+ await page.locator('#wars-award-1').click();
+ await expect(page.locator('ol[aria-label="Round history"] li')).toHaveText(['Round 1: P1 · manual']);
+ await expect(page.locator('#wars-reset')).toBeVisible();
+ await expect(page.locator('#wars-award-2')).toBeDisabled();
+ await page.locator('#wars-reset').click();
+ await page.locator('#wars-award-1').click();
+ await expect(page.locator('ol[aria-label="Round history"] li')).toHaveText(['Round 1: P1 · manual','Round 2: P1 · manual']);
+ await expect(page.locator('span[aria-live="polite"]')).toContainText('Match winner P1');
  await page.getByRole('button',{name:'New match',exact:true}).click();
- await expect(page.getByText(/Match winner P1/)).toHaveCount(0);
+ await expect(page.locator('ol[aria-label="Round history"] li')).toHaveCount(0);
+ await expect(page.locator('span[aria-live="polite"]')).not.toContainText('Match winner');
+});
+test('wars keyboard attack completes a local round without webcam',async({page})=>{
+ await page.goto(base+'wars.html');
+ await page.keyboard.down('a');
+ await expect(page.locator('#wars-winner')).toBeVisible({timeout:5000});
+ await expect(page.locator('#wars-winner')).toContainText('PLAYER 1');
+ await page.keyboard.up('a');
+ await expect(page.locator('ol[aria-label="Round history"] li')).toHaveText(['Round 1: P1 · local']);
 });
 
 test('fullscreen fallback exposes state and Escape restores focus',async({page})=>{

@@ -73,16 +73,17 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
   let neutral = null;
   let previous = null;
   let neutralScale = null;
-  let samples = [], noise = 0, calibrated = false, lastTime = null;
+  let samples = [], noise = 0, calibrated = false, lastTime = null, strength = 0;
 
   function reset() {
     neutral = null;
     previous = null;
     neutralScale = null;
-    samples = []; noise = 0; calibrated = false; lastTime = null;
+    samples = []; noise = 0; calibrated = false; lastTime = null; strength = 0;
   }
 
   function update(points, aspect, now, rawPoints) {
+    strength = 0;
     if (!points || points.length !== 21 || !Number.isFinite(aspect) || aspect <= 0) {
       reset();
       return null;
@@ -135,19 +136,26 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
       const across=Math.abs(rawOffset[0]*sy-rawOffset[1]*sx);
       return along>=release && across<=along*turnRatio;
     }
+    function measure(command) {
+      const [sx,sy] = directions[command];
+      const filtered = dx*sx+dy*sy;
+      const raw = rawOffset ? rawOffset[0]*sx+rawOffset[1]*sy : filtered;
+      strength = Math.max(0,Math.min(filtered,raw));
+    }
     if (previous) {
       const [sx, sy] = directions[previous];
       const along = dx * sx + dy * sy;
       const across = Math.abs(dx * sy - dy * sx);
-      if (along >= release && across < along * turnRatio && agrees(previous)) return previous;
+      if (along >= release && across < along * turnRatio && agrees(previous)) { measure(previous); return previous; }
     }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const command = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
     previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation && agrees(command) ? command : null;
+    if (previous) measure(previous);
     return previous;
   }
 
-  return { update, reset, get calibrated() { return calibrated; } };
+  return { update, reset, get calibrated() { return calibrated; }, get strength() { return strength; } };
 }
 
 export function cameraPoint(point, videoWidth, videoHeight, boardWidth, boardHeight) {
@@ -175,7 +183,7 @@ export function createGestureControl({ stabilityMs = 48, repeatMs = 175, release
   }
 
   let previousSample = null;
-  function update(command, now, mode) {
+  function update(command, now, mode, context = {}) {
     if (!Number.isFinite(now)) { reset(); previousSample = null; return {phase:'ready'}; }
     if (previousSample !== null && (now < previousSample || now - previousSample > 200)) reset();
     previousSample = now;
@@ -190,7 +198,8 @@ export function createGestureControl({ stabilityMs = 48, repeatMs = 175, release
     }
     if (mode === 'step' && needsRelease) return { phase: 'release' };
     if (now - candidateSince < stabilityMs) return { phase: 'aim' };
-    if (command === lastCommand && now - lastMove < repeatMs) return { phase: 'tracking' };
+    const interval = mode === 'adaptive' ? mazeRepeatInterval(context.strength, context.junction) : repeatMs;
+    if (command === lastCommand && now - lastMove < interval) return { phase: 'tracking' };
     lastMove = now;
     lastCommand = command;
     needsRelease = mode === 'step';
@@ -200,12 +209,28 @@ export function createGestureControl({ stabilityMs = 48, repeatMs = 175, release
   return { update, reset };
 }
 
+// Small shifts give precise steps; a larger shift accelerates in a straight corridor.
+export function mazeRepeatInterval(strength, junction = false) {
+  if (!Number.isFinite(strength)) return junction ? 150 : 100;
+  const speed = Math.max(0, Math.min(1, (strength-.32)/.58));
+  const interval = Math.round(150-80*speed);
+  return junction ? Math.max(150,interval) : interval;
+}
+
+// A perpendicular passage presents an opportunity to turn. Brake only held
+// repeats at that tile; a newly confirmed direction is not subject to braking.
+export function mazeTurnAvailable(tiles,x,y,command) {
+  if (!Object.hasOwn(directions,command)) return false;
+  const [dx,dy]=directions[command];
+  return tiles?.[y+dx]?.[x-dy]===0 || tiles?.[y-dx]?.[x+dy]===0;
+}
+
 // Maze-only tuning: faster response without changing Dance/Punch filtering.
 // Both live tracking and the offline replay benchmark use this factory.
 export function createMazeGesturePipeline() {
   return {
     filter: createLandmarkFilter({minCutoff:4, beta:18, derivativeCutoff:2}),
-    steering: createHandSteering({activationBase:.36, releaseRatio:.5, turnRatio:1.05}),
+    steering: createHandSteering({activationBase:.32, releaseRatio:.5, turnRatio:1.05}),
     gesture: createGestureControl({stabilityMs:24, repeatMs:100, releaseMs:65})
   };
 }

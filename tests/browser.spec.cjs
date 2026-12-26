@@ -85,3 +85,14 @@ test('fullscreen fallback exposes state and Escape restores focus',async({page})
  const exit=page.getByRole('button',{name:'Exit fullscreen',exact:true});await expect(exit).toHaveAttribute('aria-pressed','true');
  await page.keyboard.press('Escape');await expect(button).toHaveAttribute('aria-pressed','false');await expect(button).toBeFocused();
 });
+
+test('maze exposes adaptive default, fixed speed and single-step help',async({page})=>{
+ await page.goto(base+'index.html');
+ await page.locator('#start').click();await page.locator('#skip').click();
+ const mode=page.locator('#gesture-mode'),help=page.locator('#mode-help');
+ await expect(mode).toHaveValue('adaptive');
+ await expect(help).toContainText('Slows at turns');
+ await mode.selectOption('repeat');await expect(help).toContainText('fixed speed');
+ await mode.selectOption('step');await expect(help).toContainText('one tile');
+ await mode.selectOption('adaptive');await expect(help).toContainText('larger shifts');
+});

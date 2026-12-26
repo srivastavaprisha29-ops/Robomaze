@@ -1,5 +1,5 @@
 import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence} from './camera-quality.mjs';
-import { createGestureControl, createHandSteering, createLandmarkFilter } from './mechanics.mjs';
+import { createMazeGesturePipeline, createLandmarkFilter } from './mechanics.mjs';
 
 export function validHand(points) {
   return Array.isArray(points) && points.length === 21 && points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.z === undefined || Number.isFinite(p.z)));
@@ -19,9 +19,9 @@ const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands }) {
-  const gesture = createGestureControl();
-  const steering = createHandSteering();
-  const filter = createLandmarkFilter();
+  const maze = createMazeGesturePipeline();
+  const {gesture, steering} = maze;
+  const filter = direction ? maze.filter : createLandmarkFilter();
   const handedness = createHandednessStabilizer();
   let lighting = null, handLabel = null;
 
@@ -142,6 +142,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             }
           }
           else {handedness.reset();handLabel=null;}
+          const rawPoints = points;
           points = rawHand ? points ?? null : filter(points ?? null, now);
           hand(points, now);
           if (!direction) status(points ? "Hand linked · move your fingers" : lighting?.quality==='low-light' ? 'Low light · improve lighting' : lighting?.quality==='overexposed' ? 'Bright light · reduce glare' : "Show one open hand to link the robot");
@@ -149,7 +150,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             resetGesture();
             status(lighting?.quality==='low-light' ? 'Low light · improve lighting' : lighting?.quality==='overexposed' ? 'Bright light · reduce glare' : 'Show one open hand to set your center');
           } else {
-            const command = steering.update(points, video.videoWidth / video.videoHeight, now);
+            const command = steering.update(points, video.videoWidth / video.videoHeight, now, rawPoints);
             if (!steering.calibrated) {
               gesture.reset();
               status('Hold your hand still to calibrate steering');

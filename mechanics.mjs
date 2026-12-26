@@ -69,7 +69,7 @@ export function createLandmarkFilter({ minCutoff = 2, beta = 8, derivativeCutoff
   };
 }
 
-export function createHandSteering({ calibrationMs = 180 } = {}) {
+export function createHandSteering({ calibrationMs = 180, activationBase = .45, releaseRatio = .24/.45, turnRatio = 1.2 } = {}) {
   let neutral = null;
   let previous = null;
   let neutralScale = null;
@@ -82,7 +82,7 @@ export function createHandSteering({ calibrationMs = 180 } = {}) {
     samples = []; noise = 0; calibrated = false; lastTime = null;
   }
 
-  function update(points, aspect, now) {
+  function update(points, aspect, now, rawPoints) {
     if (!points || points.length !== 21 || !Number.isFinite(aspect) || aspect <= 0) {
       reset();
       return null;
@@ -115,17 +115,35 @@ export function createHandSteering({ calibrationMs = 180 } = {}) {
     const scale = Math.max(neutralScale * .5, Math.min(neutralScale * 2, palm));
     const dx = (center.x - neutral.x) / scale;
     const dy = (center.y - neutral.y) / scale;
-    const activation = Math.min(.75, .45 + 3*noise);
-    const release = activation * (.24/.45);
+    const activation = Math.min(.75, activationBase + 3*noise);
+    const release = activation * releaseRatio;
+    // The filtered direction may linger after a real return to center.
+    // Raw landmarks can veto (never initiate) a move, preventing overshoot.
+    let rawOffset = null;
+    if (rawPoints) {
+      let rx=0, ry=0;
+      for (const index of fingerBases) {
+        rx += (1-rawPoints[index].x)*aspect/fingerBases.length;
+        ry += rawPoints[index].y/fingerBases.length;
+      }
+      rawOffset = [(rx-neutral.x)/scale, (ry-neutral.y)/scale];
+    }
+    function agrees(command) {
+      if (!rawOffset) return true;
+      const [sx,sy]=directions[command];
+      const along=rawOffset[0]*sx+rawOffset[1]*sy;
+      const across=Math.abs(rawOffset[0]*sy-rawOffset[1]*sx);
+      return along>=release && across<=along*turnRatio;
+    }
     if (previous) {
       const [sx, sy] = directions[previous];
       const along = dx * sx + dy * sy;
       const across = Math.abs(dx * sy - dy * sx);
-      if (along >= release && across < along * 1.2) return previous;
+      if (along >= release && across < along * turnRatio && agrees(previous)) return previous;
     }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const command = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation ? command : null;
+    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation && agrees(command) ? command : null;
     return previous;
   }
 
@@ -140,7 +158,7 @@ export function cameraPoint(point, videoWidth, videoHeight, boardWidth, boardHei
   };
 }
 
-export function createGestureControl() {
+export function createGestureControl({ stabilityMs = 48, repeatMs = 175, releaseMs = 95 } = {}) {
   let candidate = null;
   let candidateSince = null;
   let lastMove = -Infinity;
@@ -167,12 +185,12 @@ export function createGestureControl() {
       candidateSince = now;
     }
     if (command === null) {
-      if (now - candidateSince >= 95) needsRelease = false;
+      if (now - candidateSince >= releaseMs) needsRelease = false;
       return { phase: needsRelease ? 'release' : 'ready' };
     }
     if (mode === 'step' && needsRelease) return { phase: 'release' };
-    if (now - candidateSince < 48) return { phase: 'aim' };
-    if (command === lastCommand && now - lastMove < 175) return { phase: 'tracking' };
+    if (now - candidateSince < stabilityMs) return { phase: 'aim' };
+    if (command === lastCommand && now - lastMove < repeatMs) return { phase: 'tracking' };
     lastMove = now;
     lastCommand = command;
     needsRelease = mode === 'step';
@@ -180,4 +198,14 @@ export function createGestureControl() {
   }
 
   return { update, reset };
+}
+
+// Maze-only tuning: faster response without changing Dance/Punch filtering.
+// Both live tracking and the offline replay benchmark use this factory.
+export function createMazeGesturePipeline() {
+  return {
+    filter: createLandmarkFilter({minCutoff:4, beta:18, derivativeCutoff:2}),
+    steering: createHandSteering({activationBase:.36, releaseRatio:.5, turnRatio:1.05}),
+    gesture: createGestureControl({stabilityMs:24, repeatMs:100, releaseMs:65})
+  };
 }

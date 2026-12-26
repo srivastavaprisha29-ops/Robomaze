@@ -1,4 +1,4 @@
-import {createHandSteering,createLandmarkFilter,createGestureControl} from './mechanics.mjs';
+import {createMazeGesturePipeline} from './mechanics.mjs';
 import {usableHand} from './camera.mjs';
 
 // Independent trials: one labeled gesture or a neutral interval per trial.
@@ -8,13 +8,13 @@ export function benchmarkGestures(trials) {
   const latency=[], results=[];
   for (const trial of trials) {
     if (![null,'up','down','left','right'].includes(trial.expected) || !Number.isFinite(trial.onset) || !Array.isArray(trial.frames) || !trial.frames.length) throw Error('Invalid trial');
-    const steering=createHandSteering(), filter=createLandmarkFilter(), gesture=createGestureControl();
+    const {steering,filter,gesture}=createMazeGesturePipeline();
     const events=[]; let last=-Infinity;
     for (const {time,points} of trial.frames) {
       if (!Number.isFinite(time) || time<=last) throw Error('Frames must have increasing timestamps');
       last=time;
       if (!usableHand(points,trial.aspect ?? 1)) { steering.reset(); filter(null,time); gesture.reset(); continue; }
-      const command=steering.update(filter(points,time),trial.aspect ?? 1,time);
+      const command=steering.update(filter(points,time),trial.aspect ?? 1,time,points);
       if (!steering.calibrated) {gesture.reset();continue;}
       const {move}=gesture.update(command,time,'step');
       if(move) events.push({move,time});

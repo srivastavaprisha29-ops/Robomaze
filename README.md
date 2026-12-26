@@ -42,7 +42,7 @@ The pretrained [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/
 | :--- | :--- |
 | Webcam frame → landmarks | MediaPipe’s pretrained model runs in the browser using WebAssembly |
 | Landmarks → direction | Smoothed displacement of the five finger bases from their neutral position |
-| Direction → movement | 48 ms stability threshold, 175 ms repeat interval, and collision checks. Step mode also requires 95 ms of neutral input before the next shift. |
+| Direction → movement | 24 ms stability threshold, 100 ms repeat interval, and collision checks. Step mode also requires 65 ms of neutral input before the next shift. Maze-specific adaptive filtering improves response to movement while preserving a calibrated dead zone. These are controller settings, not measured camera-to-action latency. |
 
 The browser downloads model and runtime files when you enable the camera. Webcam frames are processed locally. The game has no backend or API key.
 

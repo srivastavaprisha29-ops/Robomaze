@@ -1,7 +1,7 @@
 import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
-import { cameraPoint, directions, fingertipIndices, levels, makeMaze } from './mechanics.mjs';
+import { cameraPoint, directions, fingertipIndices, levels, makeMaze, mazeTurnAvailable } from './mechanics.mjs';
 import { handCamera } from './camera.mjs';
 
 const byId = id => document.getElementById(id);
@@ -210,6 +210,7 @@ const camera = handCamera({
     if (byId('camera-status').textContent !== message) byId('camera-status').textContent = message;
   },
   direction: command => move(command, 'gesture'),
+  atJunction: command => screen==='play' && !won && mazeTurnAvailable(tiles,x,y,command),
   mode: () => byId('gesture-mode').value,
   state: (state) => {
     byId('camera').textContent = state === 'off' ? 'Enable camera' : state === 'loading' ? 'Cancel camera' : 'Disable camera';
@@ -238,7 +239,9 @@ byId('gesture-mode').onchange = event => {
   camera.resetGesture();
   byId('mode-help').textContent = event.target.value === 'step'
     ? 'Shift for one tile, then return to center before the next move.'
-    : 'Hold your hand off-center to keep moving.';
+    : event.target.value === 'adaptive'
+      ? 'Small shifts for precision, larger shifts for speed. Slows at turns.'
+      : 'Hold your hand off-center to keep moving at a fixed speed.';
 };
 byId('recenter').onclick = () => camera.resetGesture();
 byId('camera').onclick = () => camera.active ? camera.stop() : camera.start();

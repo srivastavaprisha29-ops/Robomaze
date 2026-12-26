@@ -87,10 +87,11 @@
         <button class="secondary" id="recenter" type="button" hidden>Recenter hand</button>
         <label class="mode-label" for="gesture-mode">Gesture movement</label>
         <select id="gesture-mode" aria-describedby="mode-help">
-          <option value="repeat">Hold to repeat</option>
+          <option value="adaptive" selected>Adaptive steering</option>
+          <option value="repeat">Fixed-speed hold</option>
           <option value="step">One step per shift</option>
         </select>
-        <p class="hint" id="mode-help">Hold your hand off-center to keep moving.</p>
+        <p class="hint" id="mode-help">Small shifts for precision, larger shifts for speed. Slows at turns.</p>
         <p id="signal" class="signal">—</p>
         <p class="hint">Start with one open hand near the middle. Slide your whole hand to steer, then return to center to stop.</p>
       </aside>

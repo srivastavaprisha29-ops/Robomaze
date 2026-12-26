@@ -18,7 +18,7 @@ export function usableHand(points, aspect = 1) {
 const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands }) {
+export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands, atJunction }) {
   const maze = createMazeGesturePipeline();
   const {gesture, steering} = maze;
   const filter = direction ? maze.filter : createLandmarkFilter();
@@ -157,11 +157,13 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
               if (session === run) run.frame = requestAnimationFrame(tick);
               return;
             }
-            const { phase, move } = gesture.update(command, now, mode());
+            const controlMode=mode();
+            const junction=controlMode==='adaptive' && command!==null && !!atJunction?.(command);
+            const { phase, move } = gesture.update(command, now, controlMode, {strength:steering.strength,junction});
             const labels = {
               ready: 'Ready · slide your hand to steer',
               aim: 'Moving hand ' + command,
-              tracking: 'Steering ' + command,
+              tracking: 'Steering ' + command + (junction ? ' · turn available' : ''),
               release: 'Return your hand to center',
             };
             status(labels[phase]);

@@ -19,7 +19,7 @@ Start the game using the [local setup](#run-locally).
 | Input | Action |
 | :--- | :--- |
 | Slide your open hand ↑ ↓ ← → | Move in that direction on the mirrored preview |
-| **Gesture movement** menu | Hold to repeat in corridors, or choose one step per shift for tight turns |
+| **Gesture movement** menu | Adaptive steering (default) varies speed with hand displacement and slows at turns. Fixed-speed hold and one-step modes are also available. |
 | Return your hand to center | Stop gesture movement |
 | Arrow keys, WASD, or on-screen arrows | Move one tile per input |
 | Restart level | Return to the starting tile and reset the counters |
@@ -42,7 +42,7 @@ The pretrained [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/
 | :--- | :--- |
 | Webcam frame → landmarks | MediaPipe’s pretrained model runs in the browser using WebAssembly |
 | Landmarks → direction | Smoothed displacement of the five finger bases from their neutral position |
-| Direction → movement | 24 ms stability threshold, 100 ms repeat interval, and collision checks. Step mode also requires 65 ms of neutral input before the next shift. Maze-specific adaptive filtering improves response to movement while preserving a calibrated dead zone. These are controller settings, not measured camera-to-action latency. |
+| Direction → movement | 24 ms stability threshold, 70–150 ms adaptive repeat interval (150 ms at turn opportunities), optional 100 ms fixed repeat interval, and collision checks. Step mode also requires 65 ms of neutral input before the next shift. Maze-specific adaptive filtering improves response to movement while preserving a calibrated dead zone. These are controller settings, not measured camera-to-action latency. |
 
 The browser downloads model and runtime files when you enable the camera. Webcam frames are processed locally. The game has no backend or API key.
 

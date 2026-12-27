@@ -18,7 +18,7 @@ export function usableHand(points, aspect = 1) {
 const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands, atJunction }) {
+export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands, atJunction, steeringState }) {
   const maze = createMazeGesturePipeline();
   const {gesture, steering} = maze;
   const filter = direction ? maze.filter : createLandmarkFilter();
@@ -29,6 +29,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     gesture.reset();
     handedness.reset(); handLabel = null;
     steering.reset();
+    steeringState?.(null);
     filter(null, 0);
     if (hands) hands([], performance.now());
     else hand(null);
@@ -153,10 +154,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
             const command = steering.update(points, video.videoWidth / video.videoHeight, now, rawPoints);
             if (!steering.calibrated) {
               gesture.reset();
+              steeringState?.({tracked:true,calibrated:false});
               status('Hold your hand still to calibrate steering');
               if (session === run) run.frame = requestAnimationFrame(tick);
               return;
             }
+            steeringState?.({tracked:true, calibrated:true, command, x:steering.offset.x, y:steering.offset.y});
             const controlMode=mode();
             const junction=controlMode==='adaptive' && command!==null && !!atJunction?.(command);
             const { phase, move } = gesture.update(command, now, controlMode, {strength:steering.strength,junction});

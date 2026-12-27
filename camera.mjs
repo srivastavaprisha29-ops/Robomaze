@@ -1,4 +1,4 @@
-import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence} from './camera-quality.mjs';
+import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence, createFrameGate, createControlMetrics} from './camera-quality.mjs';
 import { createMazeGesturePipeline, createLandmarkFilter } from './mechanics.mjs';
 
 export function validHand(points) {
@@ -18,7 +18,7 @@ export function usableHand(points, aspect = 1) {
 const version = '0.10.22-rc.20250304';
 const packageUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands, atJunction, steeringState }) {
+export function handCamera({ video, status, direction, state, mode, hand, rawHand = false, hands, atJunction, steeringState, canMove, onMetrics, createTracker }) {
   const maze = createMazeGesturePipeline();
   const {gesture, steering} = maze;
   const filter = direction ? maze.filter : createLandmarkFilter();
@@ -37,20 +37,22 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
 
   let session = null;
   let diagnostics = createCameraDiagnostics();
+  let metrics = createControlMetrics();
   let detectorPromise;
   function detector() {
-    detectorPromise ??= import(packageUrl + '/vision_bundle.mjs').then(async ({ FilesetResolver, HandLandmarker }) => {
+    detectorPromise ??= (createTracker ? Promise.resolve().then(createTracker) : import(packageUrl + '/vision_bundle.mjs').then(async ({ FilesetResolver, HandLandmarker }) => {
       const files = await FilesetResolver.forVisionTasks(packageUrl + '/wasm');
       return HandLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: modelUrl },
         runningMode: 'VIDEO', numHands: hands ? 2 : 1,
       });
-    }).catch(error => { detectorPromise = null; throw error; });
+    })).catch(error => { detectorPromise = null; throw error; });
     return detectorPromise;
   }
   function stop(message = 'Camera off') {
     if (session) {
-      cancelAnimationFrame(session.frame);
+      session.cancelFrame?.();
+      clearInterval(session.watchdog);
       session.events.abort();
       session.stream?.getTracks().forEach(track => track.stop());
       session = null;
@@ -59,6 +61,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     video.pause();
     video.srcObject = null;
     video.hidden = true;
+    onMetrics?.(null);
     state('off');
     status(message);
   }
@@ -70,7 +73,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     }
     const run = { frame: 0, stream: null, events: new AbortController() };
     session = run;
-    diagnostics = createCameraDiagnostics(); lighting = null;
+    diagnostics = createCameraDiagnostics(); metrics = createControlMetrics(); lighting = null;
     state('loading');
     status('Allow camera access to continue.');
     try {
@@ -106,16 +109,44 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       preview.width = 32; preview.height = 24;
       const ctx = preview.getContext('2d', {willReadFrequently:true});
       let lastLight = -Infinity;
-      let lastFrame = -1;
       let lastSample = -Infinity;
       const cadence = createAdaptiveCadence();
-      let lastSeenFrame = -Infinity;
-      function tick(now) {
-        if (video.readyState >= 2 && video.currentTime !== lastFrame && now - lastSample >= cadence.interval) {
+      const gate = createFrameGate({toleranceMs:direction ? 5 : 0});
+      let lastSeenFrame = performance.now();
+      let lastMetrics = -Infinity;
+      // Maze uses actual decoded video-frame callbacks, not display-refresh
+      // polling. Other modes and older browsers retain the animation fallback.
+      const useVideoFrames = !!direction && typeof video.requestVideoFrameCallback === 'function' && typeof video.cancelVideoFrameCallback === 'function';
+      function schedule() {
+        if (session !== run) return;
+        if (useVideoFrames) {
+          run.frame = video.requestVideoFrameCallback(tick);
+          run.cancelFrame = () => video.cancelVideoFrameCallback(run.frame);
+        } else {
+          run.frame = requestAnimationFrame(tick);
+          run.cancelFrame = () => cancelAnimationFrame(run.frame);
+        }
+      }
+      function checkStall(now) {
+        if (session !== run) return;
+        if (lastSeenFrame !== -Infinity && now-lastSeenFrame > 350) {
+          resetGesture();
+          lastSeenFrame = -Infinity;
+          metrics.reset();
+          onMetrics?.(null);
+          status('Camera frames paused. Move into view or use manual controls.');
+        }
+      }
+      if (useVideoFrames) run.watchdog = setInterval(() => checkStall(performance.now()), 50);
+      function tick(now, metadata) {
+        if (session !== run) return;
+        // Use the actual start of processing for elapsed-time diagnostics.
+        const sampleStarted = performance.now();
+        const frameTime = metadata?.mediaTime ?? video.currentTime;
+        if (video.readyState >= 2 && gate.accept(now, frameTime, cadence.interval)) {
           if (now - lastSample > 350) resetGesture();
           lastSeenFrame = now;
           diagnostics.sample(now);
-          lastFrame = video.currentTime;
           lastSample = now;
           if (ctx && now-lastLight>=500) {
             lastLight=now;
@@ -125,12 +156,18 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           let detected, result;
           try { result = tracker.detectForVideo(video, now); detected = result.landmarks; }
           catch { stop('Hand tracking stopped. Try enabling the camera again.'); return; }
-          cadence.sample(performance.now()-inferenceStart);
+          const inferenceMs = performance.now()-inferenceStart;
+          cadence.sample(inferenceMs);
+          metrics.inference(inferenceMs);
+          if (onMetrics && now-lastMetrics>=500) {
+            lastMetrics=now;
+            onMetrics({...diagnostics.snapshot(now),...metrics.snapshot()});
+          }
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.
             // Filtering is only safe after identity association, so pass raw hands unchanged.
             hands(detected.filter(p => usableHand(p, video.videoWidth / video.videoHeight)), now);
-            if (session === run) run.frame = requestAnimationFrame(tick);
+            schedule();
             return;
           }
           let [points] = detected;
@@ -156,32 +193,29 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
               gesture.reset();
               steeringState?.({tracked:true,calibrated:false});
               status('Hold your hand still to calibrate steering');
-              if (session === run) run.frame = requestAnimationFrame(tick);
+              schedule();
               return;
             }
             steeringState?.({tracked:true, calibrated:true, command, x:steering.offset.x, y:steering.offset.y});
             const controlMode=mode();
             const junction=controlMode==='adaptive' && command!==null && !!atJunction?.(command);
-            const { phase, move } = gesture.update(command, now, controlMode, {strength:steering.strength,junction});
+            const blocked = command !== null && canMove?.(command) === false;
+            const { phase, move } = gesture.update(command, now, controlMode, {strength:steering.strength,junction,blocked});
             const labels = {
               ready: 'Ready · slide your hand to steer',
               aim: 'Moving hand ' + command,
               tracking: 'Steering ' + command + (junction ? ' · turn available' : ''),
+              blocked: 'Wall ahead · shift in another direction',
               release: 'Return your hand to center',
             };
             status(labels[phase]);
-            if (move) direction(move);
+            if (move && direction(move) !== false) metrics.move(performance.now()-sampleStarted);
           }
         }
-        // A stalled video stream must not leave a held gesture or active pin latched.
-        if (now - lastSeenFrame > 350 && lastSeenFrame !== -Infinity) {
-          resetGesture();
-          lastSeenFrame = -Infinity;
-          status('Camera frames paused. Move into view or use manual controls.');
-        }
-        if (session === run) run.frame = requestAnimationFrame(tick);
+        checkStall(now);
+        schedule();
       }
-      run.frame = requestAnimationFrame(tick);
+      schedule();
     } catch (error) {
       if (session !== run) return;
       const message = error.name === 'NotAllowedError' ? 'Camera access blocked. Manual controls are available.'
@@ -190,5 +224,5 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       stop(message);
     }
   }
-  return { start, stop, resetGesture, get active() { return session !== null; }, get diagnostics() { return {...diagnostics.snapshot(performance.now()), width:video.videoWidth, height:video.videoHeight, lighting, handedness:handLabel, active:session!==null}; } };
+  return { start, stop, resetGesture, get active() { return session !== null; }, get diagnostics() { return {...diagnostics.snapshot(performance.now()), ...metrics.snapshot(), width:video.videoWidth, height:video.videoHeight, lighting, handedness:handLabel, active:session!==null}; } };
 }

@@ -96,3 +96,15 @@ test('maze exposes adaptive default, fixed speed and single-step help',async({pa
  await mode.selectOption('step');await expect(help).toContainText('one tile');
  await mode.selectOption('adaptive');await expect(help).toContainText('larger shifts');
 });
+
+
+test('maze tracking panel is usable with camera disabled on narrow screens',async({page})=>{
+ await page.setViewportSize({width:390,height:800});
+ await page.goto(base+'index.html');
+ await page.locator('#start').click();await page.locator('#skip').click();
+ await expect(page.locator('#steering-indicator')).toHaveText('NO HAND');
+ await page.getByText('Tracking performance',{exact:true}).click();
+ for(const id of ['tracking-fps','tracking-inference','tracking-move'])await expect(page.locator('#'+id)).toHaveText('—');
+ await expect(page.getByText('Local processing time only',{exact:false})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});

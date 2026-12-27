@@ -69,16 +69,17 @@ export function createLandmarkFilter({ minCutoff = 2, beta = 8, derivativeCutoff
   };
 }
 
-export function createHandSteering({ calibrationMs = 180, activationBase = .45, releaseRatio = .24/.45, turnRatio = 1.2 } = {}) {
+export function createHandSteering({ calibrationMs = 180, activationBase = .45, releaseRatio = .24/.45, turnRatio = 1.2, responsive = false } = {}) {
   let neutral = null;
   let previous = null;
-  let neutralScale = null;
+  let neutralScale = null, fastCandidate = null, fastAt = null;
   let samples = [], noise = 0, calibrated = false, lastTime = null, strength = 0, offset = {x:0,y:0};
 
   function reset() {
     neutral = null;
     previous = null;
     neutralScale = null;
+    fastCandidate = fastAt = null;
     samples = []; noise = 0; calibrated = false; lastTime = null; strength = 0; offset = {x:0,y:0};
   }
 
@@ -120,7 +121,7 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
     const activation = Math.min(.75, activationBase + 3*noise);
     const release = activation * releaseRatio;
     // The filtered direction may linger after a real return to center.
-    // Raw landmarks can veto (never initiate) a move, preventing overshoot.
+    // Raw agreement vetoes stale filtered moves, including after a return to center.
     let rawOffset = null;
     if (rawPoints) {
       let rx=0, ry=0;
@@ -130,12 +131,12 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
       }
       rawOffset = [(rx-neutral.x)/scale, (ry-neutral.y)/scale];
     }
-    function agrees(command) {
+    function agrees(command, minimum = release) {
       if (!rawOffset) return true;
       const [sx,sy]=directions[command];
       const along=rawOffset[0]*sx+rawOffset[1]*sy;
       const across=Math.abs(rawOffset[0]*sy-rawOffset[1]*sx);
-      return along>=release && across<=along*turnRatio;
+      return along>=minimum && across<=along*turnRatio;
     }
     function measure(command) {
       const [sx,sy] = directions[command];
@@ -143,6 +144,29 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
       const raw = rawOffset ? rawOffset[0]*sx+rawOffset[1]*sy : filtered;
       strength = Math.max(0,Math.min(filtered,raw));
     }
+    // For decisive motion, the raw hand may nominate a direction earlier than
+    // the filtered landmarks reach activation. The filtered center must
+    // corroborate that direction; the gesture controller still requires a
+    // second, distinct observation before moving. Small and diagonal shifts
+    // retain the normal filtered threshold/hysteresis.
+    if (responsive && rawOffset) {
+      const [rx,ry] = rawOffset;
+      const horizontal = Math.abs(rx) >= Math.abs(ry);
+      const candidate = horizontal ? (rx < 0 ? 'left' : 'right') : (ry < 0 ? 'up' : 'down');
+      const [sx,sy] = directions[candidate];
+      const along = rx*sx + ry*sy;
+      const across = Math.abs(rx*sy - ry*sx);
+      const corroboration = dx*sx + dy*sy;
+      if (along >= Math.max(.36, activation) && across <= along*.7 && corroboration >= release*.75 && agrees(candidate)) {
+        // Do not latch the speculative direction on a single strong sample.
+        if (corroboration >= activation || (fastCandidate === candidate && Number.isFinite(now) && now > fastAt)) previous = candidate;
+        fastCandidate = candidate;
+        fastAt = now;
+        measure(candidate);
+        return candidate;
+      }
+    }
+    fastCandidate = fastAt = null;
     if (previous) {
       const [sx, sy] = directions[previous];
       const along = dx * sx + dy * sy;
@@ -151,7 +175,7 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
     }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const command = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation && agrees(command) ? command : null;
+    previous = Math.max(Math.abs(dx), Math.abs(dy)) >= activation && agrees(command, responsive ? activation : release) ? command : null;
     if (previous) measure(previous);
     return previous;
   }
@@ -199,6 +223,9 @@ export function createGestureControl({ stabilityMs = 48, repeatMs = 175, release
     }
     if (mode === 'step' && needsRelease) return { phase: 'release' };
     if (now - candidateSince < stabilityMs) return { phase: 'aim' };
+    // Blocked requests never consume a repeat interval or a single-step release.
+    // The user retains control: no automatic turn, teleport, or path selection.
+    if (context.blocked) return {phase:'blocked'};
     const interval = mode === 'adaptive' ? mazeRepeatInterval(context.strength, context.junction) : repeatMs;
     if (command === lastCommand && now - lastMove < interval) return { phase: 'tracking' };
     lastMove = now;
@@ -228,10 +255,10 @@ export function mazeTurnAvailable(tiles,x,y,command) {
 
 // Maze-only tuning: faster response without changing Dance/Punch filtering.
 // Both live tracking and the offline replay benchmark use this factory.
-export function createMazeGesturePipeline() {
+export function createMazeGesturePipeline({responsive=true} = {}) {
   return {
     filter: createLandmarkFilter({minCutoff:4, beta:18, derivativeCutoff:2}),
-    steering: createHandSteering({activationBase:.32, releaseRatio:.5, turnRatio:1.05}),
-    gesture: createGestureControl({stabilityMs:24, repeatMs:100, releaseMs:65})
+    steering: createHandSteering({activationBase:.32, releaseRatio:.5, turnRatio:1.05, responsive}),
+    gesture: createGestureControl({stabilityMs:responsive ? 12 : 24, repeatMs:100, releaseMs:65})
   };
 }

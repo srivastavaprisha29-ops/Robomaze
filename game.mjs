@@ -92,6 +92,7 @@ function reset(levelIndex) {
   tiles = makeMaze(level);
   x = 1;
   y = 1;
+  manualAt = -Infinity;
   steps = 0;
   started = null;
   won = false;
@@ -211,17 +212,17 @@ setInterval(() => {
 }, 250);
 
 function move(command, source) {
-  if (screen !== 'play' || won) return;
+  if (screen !== 'play' || won) return false;
   const now = performance.now();
-  if (source === 'gesture' && now - manualAt < 550) return;
+  if (source === 'gesture' && now - manualAt < 550) return false;
   if (source === 'manual') manualAt = now;
   const vector = directions[command];
-  if (!vector) return;
+  if (!vector) return false;
   const [dx, dy] = vector;
   const label = command[0].toUpperCase() + command.slice(1);
   if (tiles[y + dy]?.[x + dx] !== 0) {
     byId('signal').textContent = label + ' · wall';
-    return;
+    return false;
   }
   started ??= now;
   x += dx;
@@ -243,12 +244,24 @@ function move(command, source) {
     byId('clear').hidden = false;
     byId('next').focus();
   } else beep(240);
+  return true;
 }
 
 const camera = handCamera({
   video,
   hand: points => { trackedHand = points; drawStrings(); }, 
   steeringState: updateSteeringVisual,
+  canMove: command => {
+    if (screen!=='play' || won) return false;
+    const [dx,dy]=directions[command];
+    return tiles[y+dy]?.[x+dx]===0;
+  },
+  onMetrics: data => {
+    const ms = n => Number.isFinite(n) ? Math.round(n)+' ms' : '—';
+    byId('tracking-fps').textContent = Number.isFinite(data?.fps) ? Math.round(data.fps)+' fps' : '—';
+    byId('tracking-inference').textContent = ms(data?.inferenceP95Ms);
+    byId('tracking-move').textContent = ms(data?.frameToMoveP95Ms);
+  },
   status: (message) => {
     if (byId('camera-status').textContent !== message) byId('camera-status').textContent = message;
   },

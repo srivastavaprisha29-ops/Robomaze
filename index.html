@@ -102,6 +102,11 @@
           </div>
           <p id="steering-hint">Show your hand to reconnect</p>
         </div>
+        <details class="tracking-performance">
+          <summary>Tracking performance</summary>
+          <dl><dt>Processed frames</dt><dd id="tracking-fps">—</dd><dt>Inference p95</dt><dd id="tracking-inference">—</dd><dt>Sample → accepted move p95</dt><dd id="tracking-move">—</dd></dl>
+          <p class="hint">Local processing time only; excludes physical hand-motion onset, camera capture delay and screen presentation.</p>
+        </details>
         <p id="signal" class="signal">—</p>
         <p class="hint">Start with one open hand near the middle. Slide your whole hand to steer, then return to center to stop.</p>
       </aside>

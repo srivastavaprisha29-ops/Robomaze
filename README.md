@@ -42,7 +42,9 @@ The pretrained [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/
 | :--- | :--- |
 | Webcam frame → landmarks | MediaPipe’s pretrained model runs in the browser using WebAssembly |
 | Landmarks → direction | Smoothed displacement of the five finger bases from their neutral position |
-| Direction → movement | 24 ms stability threshold, 70–150 ms adaptive repeat interval (150 ms at turn opportunities), optional 100 ms fixed repeat interval, and collision checks. Step mode also requires 65 ms of neutral input before the next shift. Maze-specific adaptive filtering improves response to movement while preserving a calibrated dead zone. These are controller settings, not measured camera-to-action latency. |
+| Direction → movement | 12 ms stability threshold (at least two distinct observations), 70–150 ms adaptive repeat interval (150 ms at turn opportunities), optional 100 ms fixed repeat interval, and collision checks. Step mode also requires 65 ms of neutral input before the next shift. Maze-specific adaptive filtering and raw/filtered directional agreement enable faster recognition while preserving a calibrated dead zone. Wall-bound commands do not consume repeats. These are controller settings, not measured camera-to-action latency. |
+
+Maze tracking processes fresh decoded video frames when supported and falls back to animation-frame polling. The Tracking performance panel reports local processed FPS, p95 inference time and p95 processing time from sampling to an accepted move; it does not measure physical onset or display latency.
 
 The browser downloads model and runtime files when you enable the camera. Webcam frames are processed locally. The game has no backend or API key.
 
@@ -105,6 +107,10 @@ npx playwright test
 ```
 
 On supported Linux systems, install browser dependencies with `npx playwright install --with-deps chromium firefox webkit`. The browser CI uses Ubuntu 24.04. Tests start their own local HTTP server; stop any existing server on port 8000 first.
+
+### Steering performance acceptance
+
+Run `node tools/steering-comparison.mjs` to compare the current controller against the previous 24 ms controller using the same deterministic synthetic landmarks (not recorded video). The test gate requires all 576 intentional shifts to be recognized without extras, zero false movements in 40 neutral/single-frame spike trials, at least a 15% reduction in median onset-to-command delay, and no increase in p95 or maximum delay. Initial result: median 100 → 80 ms; p95 150 → 150 ms; maximum 200 → 150 ms. The synthetic controller replay excludes camera acquisition, MediaPipe inference, and display latency.
 
 Browser automation covers camera-free startup, desktop and narrow viewports, manual/demo interactions, persistence and fullscreen fallback. It does not substitute for physical webcams, real mobile devices, assistive technology or held-out gesture evaluation.
 

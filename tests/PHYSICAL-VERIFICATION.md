@@ -23,3 +23,15 @@ These results were supplied by the user. Device, browser, exact checkout, FPS, l
 
 ## Outstanding
 Held-out annotated gesture dataset, quantitative performance measurements, final-head CI, production deployment and release decision.
+
+
+## Maze steering candidate — physical verification still pending
+
+Synthetic controller replay: `node tools/steering-comparison.mjs` (576 intentional shifts, 40 neutral/spike cases). Compare the previous and responsive controllers on identical generated landmarks. Median 100 → 80 ms; p95 150 → 150 ms; max 200 → 150 ms. All synthetic intentional shifts recognized; no neutral/spike false activations. This is not webcam performance.
+
+For a physical verification on the deployed build:
+
+1. Record exact deployed commit, browser version, camera/device, room lighting, and resolution. Open the hand tracker and expand **Tracking performance**. Calibrate with a relaxed open hand.
+2. Test 20 shifts in each cardinal direction with both small and large displacement, 20 seconds of neutral hand jitter, 20 turns, 20 center returns, and five tracking interruptions. Record missed/wrong/extra moves, unintentional moves, and processed FPS/inference p95. Repeat on the previous build under comparable conditions if possible.
+3. Record motion onset and on-screen robot movement together using an external 60 FPS or faster camera, review the frames and calculate onset-to-presentation latency (quantized to video frame interval). Log p50/p95 and misses separately; do not use the internal sample-to-move metric as a substitute.
+4. Acceptance target: at least 95% correct intentional gestures, no extra moves after neutral or hand loss in the tested set, and p95 physical latency under 100 ms (or documented improvement if 100 ms is not achieved). No physical result is claimed until these observations are available.

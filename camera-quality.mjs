@@ -56,3 +56,25 @@ export function createAdaptiveCadence(){
   return interval;
  },get interval(){return interval;}};
 }
+
+// Allow slight delivery jitter around the target cadence without processing a
+// frame twice. A late callback samples the newest frame, never a backlog.
+export function createFrameGate({toleranceMs=5}={}) {
+ let mediaTime=null, sampledAt=-Infinity;
+ return {accept(now, frameTime, interval) {
+  if (!Number.isFinite(now)||!Number.isFinite(frameTime)||!Number.isFinite(interval)||interval<0) return false;
+  if (frameTime===mediaTime || now<=sampledAt) return false;
+  if (now-sampledAt < interval-Math.min(toleranceMs,interval*.15)) return false;
+  mediaTime=frameTime; sampledAt=now;
+  return true;
+ }};
+}
+
+// Local-only rolling measurements, not a physical hand-onset latency estimate.
+export function createControlMetrics(limit=120) {
+ const inference=[], moves=[];
+ const append=(values,n)=>{if(Number.isFinite(n)&&n>=0){values.push(n);if(values.length>limit)values.shift();}};
+ const p95=values=>values.length?[...values].sort((a,b)=>a-b)[Math.ceil(.95*values.length)-1]:null;
+ return {inference:ms=>append(inference,ms), move:ms=>append(moves,ms), reset(){inference.length=moves.length=0;},
+  snapshot(){return {inferenceP95Ms:p95(inference),frameToMoveP95Ms:p95(moves),inferenceSamples:inference.length,moveSamples:moves.length};}};
+}

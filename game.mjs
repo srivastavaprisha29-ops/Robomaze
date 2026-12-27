@@ -9,6 +9,19 @@ const board = byId('maze');
 const ctx = board.getContext('2d');
 const cosmetic=mountSkinPicker(board);
 const strings = byId('strings');
+const steeringReadout = byId('steering-readout');
+const steeringIndicator = byId('steering-indicator');
+const steeringVector = byId('steering-vector');
+const steeringHint = byId('steering-hint');
+function updateSteeringVisual(data) {
+  if (!steeringReadout) return;
+  const {calibrated=false, command=null, x=0, y=0, tracked=false} = data || {};
+  steeringReadout.dataset.state = !tracked ? 'lost' : calibrated ? 'ready' : 'calibrating';
+  steeringIndicator.textContent = !tracked ? 'NO HAND' : !calibrated ? 'CALIBRATING' : command ? command.toUpperCase() : 'CENTERED';
+  steeringVector.style.setProperty('--steer-x', String(Math.max(-1,Math.min(1,x)) * 43) + 'px');
+  steeringVector.style.setProperty('--steer-y', String(Math.max(-1,Math.min(1,y)) * 43) + 'px');
+  steeringHint.textContent = !tracked ? 'Show your hand to reconnect' : !calibrated ? 'Hold steady for a moment' : command ? 'Tracking ' + command + ' · return to center to stop' : 'Move your hand to drive';
+}
 const stringContext = strings.getContext('2d');
 const video = byId('video');
 let trackedHand = null;
@@ -136,6 +149,27 @@ function drawStatic(ctx) {
       ctx.fillRect(left, top, 1, cell);
     }
   }));
+  // Crisp layered circuit walls; pre-rendered once per level/camera state.
+  if (!cameraLive) {
+    tiles.forEach((row, ty) => row.forEach((wall, tx) => {
+      if (!wall) {
+        const px = tx*cell, py = ty*cell;
+        ctx.fillStyle = '#241637';
+        ctx.fillRect(px+12,py+12,4,4);
+        return;
+      }
+      const px=tx*cell,py=ty*cell;
+      const exposed = Object.values(directions).some(([dx,dy])=>tiles[ty+dy]?.[tx+dx]===0);
+      if (!exposed) return;
+      ctx.strokeStyle = '#9666da';
+      ctx.lineWidth=2;
+      ctx.strokeRect(px+3,py+3,cell-6,cell-6);
+      ctx.fillStyle = '#b884f2';
+      ctx.fillRect(px+5,py+5,3,3);
+      ctx.fillStyle = '#1b1030';
+      ctx.fillRect(px+10,py+10,cell-18,cell-18);
+    }));
+  }
   const gx = (levels[index].width - 2) * cell;
   const gy = (levels[index].height - 2) * cell;
   ctx.fillStyle = '#f674ca';
@@ -153,6 +187,12 @@ function render() {
   }
   ctx.clearRect(0,0,board.width,board.height);
   ctx.drawImage(mazeLayer,0,0);
+  const px=x*cell,py=y*cell;
+  ctx.fillStyle='rgba(126,245,179,.18)';
+  ctx.fillRect(px+1,py+1,cell-2,cell-2);
+  ctx.strokeStyle='#7ef5b3';
+  ctx.lineWidth=2;
+  ctx.strokeRect(px+2,py+2,cell-4,cell-4);
   if (robot.complete && robot.naturalWidth) ctx.drawImage(robot, x * cell + 2, y * cell + 2, 24, 24);
   else {
     ctx.fillStyle = '#7ef5b3';
@@ -205,7 +245,8 @@ function move(command, source) {
 
 const camera = handCamera({
   video,
-  hand: points => { trackedHand = points; drawStrings(); },
+  hand: points => { trackedHand = points; drawStrings(); }, 
+  steeringState: updateSteeringVisual,
   status: (message) => {
     if (byId('camera-status').textContent !== message) byId('camera-status').textContent = message;
   },
@@ -215,6 +256,7 @@ const camera = handCamera({
   state: (state) => {
     byId('camera').textContent = state === 'off' ? 'Enable camera' : state === 'loading' ? 'Cancel camera' : 'Disable camera';
     cameraLive = state === 'live';
+    if (!cameraLive) updateSteeringVisual(null);
     video.hidden = !cameraLive;
     byId('recenter').hidden = !cameraLive;
     byId('board').classList.toggle('camera-live', cameraLive);

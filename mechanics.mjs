@@ -73,13 +73,13 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
   let neutral = null;
   let previous = null;
   let neutralScale = null;
-  let samples = [], noise = 0, calibrated = false, lastTime = null, strength = 0;
+  let samples = [], noise = 0, calibrated = false, lastTime = null, strength = 0, offset = {x:0,y:0};
 
   function reset() {
     neutral = null;
     previous = null;
     neutralScale = null;
-    samples = []; noise = 0; calibrated = false; lastTime = null; strength = 0;
+    samples = []; noise = 0; calibrated = false; lastTime = null; strength = 0; offset = {x:0,y:0};
   }
 
   function update(points, aspect, now, rawPoints) {
@@ -116,6 +116,7 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
     const scale = Math.max(neutralScale * .5, Math.min(neutralScale * 2, palm));
     const dx = (center.x - neutral.x) / scale;
     const dy = (center.y - neutral.y) / scale;
+    offset = {x:dx,y:dy};
     const activation = Math.min(.75, activationBase + 3*noise);
     const release = activation * releaseRatio;
     // The filtered direction may linger after a real return to center.
@@ -155,7 +156,7 @@ export function createHandSteering({ calibrationMs = 180, activationBase = .45, 
     return previous;
   }
 
-  return { update, reset, get calibrated() { return calibrated; }, get strength() { return strength; } };
+  return { update, reset, get calibrated() { return calibrated; }, get strength() { return strength; }, get offset() { return offset; } };
 }
 
 export function cameraPoint(point, videoWidth, videoHeight, boardWidth, boardHeight) {

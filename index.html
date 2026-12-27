@@ -92,6 +92,16 @@
           <option value="step">One step per shift</option>
         </select>
         <p class="hint" id="mode-help">Small shifts for precision, larger shifts for speed. Slows at turns.</p>
+        <div class="steering-readout" id="steering-readout" data-state="lost" aria-label="Live hand steering position">
+          <div class="steering-heading"><span>LIVE HAND CONTROL</span><strong id="steering-indicator">NO HAND</strong></div>
+          <div class="steering-pad" aria-hidden="true">
+            <span class="steering-axis horizontal"></span><span class="steering-axis vertical"></span>
+            <span class="steering-center"></span><span class="steering-vector" id="steering-vector"></span>
+            <span class="steering-arrow north">↑</span><span class="steering-arrow south">↓</span>
+            <span class="steering-arrow west">←</span><span class="steering-arrow east">→</span>
+          </div>
+          <p id="steering-hint">Show your hand to reconnect</p>
+        </div>
         <p id="signal" class="signal">—</p>
         <p class="hint">Start with one open hand near the middle. Slide your whole hand to steer, then return to center to stop.</p>
       </aside>

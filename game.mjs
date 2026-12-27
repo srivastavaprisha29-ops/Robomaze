@@ -215,7 +215,9 @@ function move(command, source) {
   const now = performance.now();
   if (source === 'gesture' && now - manualAt < 550) return;
   if (source === 'manual') manualAt = now;
-  const [dx, dy] = directions[command];
+  const vector = directions[command];
+  if (!vector) return;
+  const [dx, dy] = vector;
   const label = command[0].toUpperCase() + command.slice(1);
   if (tiles[y + dy]?.[x + dx] !== 0) {
     byId('signal').textContent = label + ' · wall';

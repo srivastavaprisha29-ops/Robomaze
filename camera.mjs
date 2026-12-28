@@ -1,5 +1,5 @@
-import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence, createFrameGate, createControlMetrics} from './camera-quality.mjs';
-import { createMazeGesturePipeline, createLandmarkFilter } from './mechanics.mjs';
+import {createCameraDiagnostics, acquireCamera, assessLighting, createHandednessStabilizer, createAdaptiveCadence, createFrameGate, createControlMetrics} from './camera-quality.mjs?v=tracking-recovery-1';
+import { createMazeGesturePipeline, createLandmarkFilter } from './mechanics.mjs?v=tracking-recovery-1';
 
 export function validHand(points) {
   return Array.isArray(points) && points.length === 21 && points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.z === undefined || Number.isFinite(p.z)));
@@ -39,6 +39,16 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
   let diagnostics = createCameraDiagnostics();
   let metrics = createControlMetrics();
   let detectorPromise;
+  let metricsCallbackHealthy = true;
+  // Optional instrumentation must never interrupt tracking or cleanup.
+  function publishMetrics(data) {
+    if (!onMetrics || !metricsCallbackHealthy) return;
+    try { onMetrics(data); }
+    catch (error) {
+      metricsCallbackHealthy = false;
+      console.warn('Tracking diagnostics unavailable', error);
+    }
+  }
   function detector() {
     detectorPromise ??= (createTracker ? Promise.resolve().then(createTracker) : import(packageUrl + '/vision_bundle.mjs').then(async ({ FilesetResolver, HandLandmarker }) => {
       const files = await FilesetResolver.forVisionTasks(packageUrl + '/wasm');
@@ -61,7 +71,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     video.pause();
     video.srcObject = null;
     video.hidden = true;
-    onMetrics?.(null);
+    publishMetrics(null);
     state('off');
     status(message);
   }
@@ -73,7 +83,7 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
     }
     const run = { frame: 0, stream: null, events: new AbortController() };
     session = run;
-    diagnostics = createCameraDiagnostics(); metrics = createControlMetrics(); lighting = null;
+    diagnostics = createCameraDiagnostics(); metrics = createControlMetrics(); lighting = null; metricsCallbackHealthy = true;
     state('loading');
     status('Allow camera access to continue.');
     try {
@@ -114,18 +124,14 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
       const gate = createFrameGate({toleranceMs:direction ? 5 : 0});
       let lastSeenFrame = performance.now();
       let lastMetrics = -Infinity;
-      // Maze uses actual decoded video-frame callbacks, not display-refresh
-      // polling. Other modes and older browsers retain the animation fallback.
-      const useVideoFrames = !!direction && typeof video.requestVideoFrameCallback === 'function' && typeof video.cancelVideoFrameCallback === 'function';
+      // Use the previously working animation-frame scheduler even when a
+      // browser exposes requestVideoFrameCallback. A supported API does not
+      // guarantee callbacks are delivered for a live MediaStream.
+      // Gate on currentTime so display refreshes never reprocess one frame.
       function schedule() {
         if (session !== run) return;
-        if (useVideoFrames) {
-          run.frame = video.requestVideoFrameCallback(tick);
-          run.cancelFrame = () => video.cancelVideoFrameCallback(run.frame);
-        } else {
-          run.frame = requestAnimationFrame(tick);
-          run.cancelFrame = () => cancelAnimationFrame(run.frame);
-        }
+        run.frame = requestAnimationFrame(tick);
+        run.cancelFrame = () => cancelAnimationFrame(run.frame);
       }
       function checkStall(now) {
         if (session !== run) return;
@@ -133,16 +139,18 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           resetGesture();
           lastSeenFrame = -Infinity;
           metrics.reset();
-          onMetrics?.(null);
+          publishMetrics(null);
           status('Camera frames paused. Move into view or use manual controls.');
         }
       }
-      if (useVideoFrames) run.watchdog = setInterval(() => checkStall(performance.now()), 50);
-      function tick(now, metadata) {
+      run.watchdog = setInterval(() => checkStall(performance.now()), 50);
+      function tick() {
         if (session !== run) return;
-        // Use the actual start of processing for elapsed-time diagnostics.
-        const sampleStarted = performance.now();
-        const frameTime = metadata?.mediaTime ?? video.currentTime;
+        // Use a single monotonic clock for sampling, calibration and the
+        // watchdog. Animation timestamps can lag the actual callback time.
+        const now = performance.now();
+        const sampleStarted = now;
+        const frameTime = video.currentTime;
         if (video.readyState >= 2 && gate.accept(now, frameTime, cadence.interval)) {
           if (now - lastSample > 350) resetGesture();
           lastSeenFrame = now;
@@ -154,14 +162,14 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
           }
           const inferenceStart=performance.now();
           let detected, result;
-          try { result = tracker.detectForVideo(video, now); detected = result.landmarks; }
+          try { result = tracker.detectForVideo(video, now); detected = Array.isArray(result?.landmarks) ? result.landmarks : []; }
           catch { stop('Hand tracking stopped. Try enabling the camera again.'); return; }
           const inferenceMs = performance.now()-inferenceStart;
           cadence.sample(inferenceMs);
           metrics.inference(inferenceMs);
           if (onMetrics && now-lastMetrics>=500) {
             lastMetrics=now;
-            onMetrics({...diagnostics.snapshot(now),...metrics.snapshot()});
+            publishMetrics({...diagnostics.snapshot(now),...metrics.snapshot()});
           }
           if (hands) {
             // Preserve MediaPipe's ordering here; Robo Wars already assigns player identity.

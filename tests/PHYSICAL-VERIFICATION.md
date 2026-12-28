@@ -35,3 +35,7 @@ For a physical verification on the deployed build:
 2. Test 20 shifts in each cardinal direction with both small and large displacement, 20 seconds of neutral hand jitter, 20 turns, 20 center returns, and five tracking interruptions. Record missed/wrong/extra moves, unintentional moves, and processed FPS/inference p95. Repeat on the previous build under comparable conditions if possible.
 3. Record motion onset and on-screen robot movement together using an external 60 FPS or faster camera, review the frames and calculate onset-to-presentation latency (quantized to video frame interval). Log p50/p95 and misses separately; do not use the internal sample-to-move metric as a substitute.
 4. Acceptance target: at least 95% correct intentional gestures, no extra moves after neutral or hand loss in the tested set, and p95 physical latency under 100 ms (or documented improvement if 100 ms is not achieved). No physical result is claimed until these observations are available.
+
+### Camera recovery regression
+
+The browser suite simulates a live camera with non-delivering video-frame callbacks. On each browser engine it requires visible yellow tether pixels, calibration, a legal maze move, clearing on lost or stalled frames, recovery when frames resume, and continued tracking even if optional diagnostic elements are absent. This verifies wiring and rendering with synthetic landmarks, not real camera permission, actual model detection, physical latency, or Safari device compatibility.

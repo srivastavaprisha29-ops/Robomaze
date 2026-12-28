@@ -115,7 +115,7 @@ test('maze tracking panel is usable with camera disabled on narrow screens',asyn
 for (const missingDiagnostics of [false,true]) {
  test('live maze draws yellow hand tethers, steers and recovers'+(missingDiagnostics?' with stale diagnostics HTML':''),async({page})=>{
   const {syntheticHand}=await import('../tools/steering-comparison.mjs');
-  const neutral=syntheticHand(),down=syntheticHand(0,1);
+  const neutral=syntheticHand(),down=[.25,.5,.75,1].map(y=>syntheticHand(0,y));
   await page.addInitScript(({neutral})=>{
    window.__testLandmarks=neutral;window.__videoFrameRequests=0;window.__inferenceCalls=0;window.__frozenTime=null;
    // Deliberately expose a silent video-frame API to reproduce the risk
@@ -154,9 +154,23 @@ for (const missingDiagnostics of [false,true]) {
   await expect.poll(yellow).toBeGreaterThan(50);
   expect(await page.evaluate(()=>window.__videoFrameRequests)).toBe(0);
   expect(await page.evaluate(()=>window.__inferenceCalls)).toBeGreaterThan(4);
-  // Level 1's first open corridor is down.
-  await page.evaluate(p=>window.__testLandmarks=p,down);
-  await expect.poll(async()=>Number(await page.locator('#steps').textContent())).toBeGreaterThan(0);
+  // Reading canvas pixels can synchronize the renderer and briefly stall
+  // the sample loop (particularly WebKit). Allow a fresh neutral calibration
+  // before initiating the gesture, then model a real gradual hand shift.
+  await page.evaluate(async poses=>{
+   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+   await wait(700);
+   if(document.getElementById('steering-indicator').textContent!=='CENTERED')
+    throw new Error('Neutral calibration did not recover before steering');
+   for(const pose of poses){window.__testLandmarks=pose;await wait(45);}
+  },down);
+  const movement=()=>page.evaluate(()=>({
+   steps:Number(document.getElementById('steps').textContent),
+   indicator:document.getElementById('steering-indicator').textContent,
+   status:document.getElementById('camera-status').textContent,
+   inferenceCalls:window.__inferenceCalls,
+  }));
+  await expect.poll(async()=>{const state=await movement();return {...state,moved:state.steps>0};}).toMatchObject({moved:true});
   await page.evaluate(()=>window.__testLandmarks=null);
   await expect(page.locator('#steering-indicator')).toHaveText('NO HAND');
   await expect.poll(yellow).toBe(0);

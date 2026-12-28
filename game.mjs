@@ -265,7 +265,7 @@ const camera = handCamera({
       ['tracking-move', ms(data?.frameToMoveP95Ms)],
     ]) {
       const element = byId(id);
-      if (element) element.textContent = value;
+      if (element && element.textContent !== value) element.textContent = value;
     }
   },
   status: (message) => {

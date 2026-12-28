@@ -144,10 +144,12 @@ export function handCamera({ video, status, direction, state, mode, hand, rawHan
         }
       }
       run.watchdog = setInterval(() => checkStall(performance.now()), 50);
-      function tick(now) {
+      function tick() {
         if (session !== run) return;
-        // Use the actual start of processing for elapsed-time diagnostics.
-        const sampleStarted = performance.now();
+        // Use a single monotonic clock for sampling, calibration and the
+        // watchdog. Animation timestamps can lag the actual callback time.
+        const now = performance.now();
+        const sampleStarted = now;
         const frameTime = video.currentTime;
         if (video.readyState >= 2 && gate.accept(now, frameTime, cadence.interval)) {
           if (now - lastSample > 350) resetGesture();

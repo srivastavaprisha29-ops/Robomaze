@@ -1,8 +1,8 @@
 import {mountSkinPicker} from './skin-ui.mjs';
 import {createProgression} from './progression.mjs';
 const progression=createProgression({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
-import { cameraPoint, directions, fingertipIndices, levels, makeMaze, mazeTurnAvailable } from './mechanics.mjs';
-import { handCamera } from './camera.mjs';
+import { cameraPoint, directions, fingertipIndices, levels, makeMaze, mazeTurnAvailable } from './mechanics.mjs?v=tracking-recovery-1';
+import { handCamera } from './camera.mjs?v=tracking-recovery-1';
 
 const byId = id => document.getElementById(id);
 const board = byId('maze');
@@ -258,9 +258,15 @@ const camera = handCamera({
   },
   onMetrics: data => {
     const ms = n => Number.isFinite(n) ? Math.round(n)+' ms' : '—';
-    byId('tracking-fps').textContent = Number.isFinite(data?.fps) ? Math.round(data.fps)+' fps' : '—';
-    byId('tracking-inference').textContent = ms(data?.inferenceP95Ms);
-    byId('tracking-move').textContent = ms(data?.frameToMoveP95Ms);
+    // Cached/older HTML may not have the optional performance panel.
+    for (const [id, value] of [
+      ['tracking-fps', Number.isFinite(data?.fps) ? Math.round(data.fps)+' fps' : '—'],
+      ['tracking-inference', ms(data?.inferenceP95Ms)],
+      ['tracking-move', ms(data?.frameToMoveP95Ms)],
+    ]) {
+      const element = byId(id);
+      if (element) element.textContent = value;
+    }
   },
   status: (message) => {
     if (byId('camera-status').textContent !== message) byId('camera-status').textContent = message;
